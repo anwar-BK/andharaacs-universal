@@ -4,6 +4,8 @@ AndharaACS adalah panel NOC untuk manajemen dan monitoring perangkat ONT melalui
 
 **Status: Release Candidate untuk LAB/pengujian, bukan rilis produksi.** Jangan gunakan untuk mengganti ACS pelanggan yang sedang berjalan. Belum dilakukan instalasi fisik di seluruh target RAM atau pengujian seluruh model ONT. Publikasi ini menyediakan source panel dan installer untuk evaluasi; mekanisme lisensi komersial tetap aktif. Infrastruktur License Center produksi dan aktivasi trial publik terpusat belum tersedia. Hubungi operator ANDHARA untuk aktivasi evaluasi. Source pusat lisensi/alat penerbit tidak dipublikasikan.
 
+[Lihat screenshot AndharaACS](#preview-andharaacs) · [Panduan instalasi](#instalasi)
+
 ## Instalasi
 
 Gunakan server/VM Linux Debian, Ubuntu, atau Armbian 64-bit yang kompatibel, systemd, akses root dan internet.
@@ -75,6 +77,39 @@ Panduan lengkap: [PANDUAN-INSTALASI-ANDHARAACS-V57-RC11.txt](PANDUAN-INSTALASI-A
 - Setup Wizard, Full/Panel Only, akses LAN, client lisensi.
 
 Tidak semua ONT mendukung seluruh operasi. Uji ONT LAB terlebih dahulu; perubahan WAN/SSID dapat memutus Internet/WiFi sementara.
+
+## Preview AndharaACS
+
+Tampilan asli instalasi AndharaACS pada STB (tema Aurora Teal, build Detail R4). Data pelanggan, IP, identitas perangkat dan latar lokasi jaringan disamarkan untuk publikasi. Tampilan dan ketersediaan fitur dapat berbeda menurut build, model ONT, serta firmware.
+
+### Dashboard monitoring
+
+![Dashboard monitoring AndharaACS](docs/screenshots/01-dashboard.webp)
+
+### Daftar perangkat ONT
+
+![Daftar perangkat ONT dan monitoring RX power](docs/screenshots/02-perangkat-ont.webp)
+
+### Pemetaan jaringan fiber
+
+![Antarmuka pemetaan OLT, ODC, ODP, ONT dan jalur fiber dengan latar lokasi disamarkan](docs/screenshots/03-pemetaan.webp)
+
+### Detail ONT dan perangkat terhubung
+
+![Detail ONT, RX power, suhu, Inform terakhir dan daftar perangkat aktif](docs/screenshots/04-perangkat-terhubung.webp)
+
+### Manajemen koneksi WAN
+
+![Daftar koneksi WAN IP dan WAN PPP](docs/screenshots/05-koneksi-wan.webp)
+
+### Tambah WAN
+
+Pilihan PPPoE, IP Static, DHCP, Bridge serta VLAN dan port binding pada perangkat yang mendukung.
+
+<p align="center">
+  <img src="docs/screenshots/06-jenis-wan.webp" width="360" alt="Pilihan jenis WAN">
+  <img src="docs/screenshots/07-form-tambah-wan.webp" width="360" alt="Form tambah WAN dengan VLAN dan port binding">
+</p>
 
 ## Pengujian developer
 

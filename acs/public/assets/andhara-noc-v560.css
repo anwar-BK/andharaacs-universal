@@ -1,0 +1,80 @@
+/* ANDHARAACS NOC / V5.6.0 — presentation only */
+:root {
+  --noc-ink:#172b3a; --noc-muted:#5b7080; --noc-bg:#eaf0f4; --noc-surface:#fff; --noc-line:#d4e0e7; --noc-accent:#007d78;
+  --font-outfit: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --color-brand-50:#e4f7f4; --color-brand-100:#c8eee8; --color-brand-300:#76d9ca; --color-brand-400:#36b9ad; --color-brand-500:#008980; --color-brand-600:#00746e; --color-brand-700:#005c58; --color-brand-800:#004743;
+  --color-purple-50:#e6f7f4; --color-purple-100:#cdeee8; --color-purple-200:#a8e2d9; --color-purple-300:#72cdbf; --color-purple-400:#39b1a3; --color-purple-500:#008980; --color-purple-600:#00746e; --color-purple-700:#005c58; --color-purple-800:#004743; --color-purple-900:#123b38;
+  --color-blue-50:#e9f3f8; --color-blue-100:#dbeaf4; --color-blue-200:#bad7e9; --color-blue-300:#8abbd7; --color-blue-400:#65a5c8; --color-blue-500:#317da6; --color-blue-600:#246b93; --color-blue-700:#1d5677; --color-blue-800:#194762; --color-blue-900:#15374c;
+  --color-gray-50:#f3f7f9; --color-gray-100:#eaf0f4; --color-gray-200:#d4e0e7; --color-gray-300:#bdccd6; --color-gray-400:#8b9eac; --color-gray-500:#657b8a; --color-gray-600:#4c6374; --color-gray-700:#344b5d; --color-gray-800:#1a3041; --color-gray-900:#102434; --color-gray-dark:#162c3d;
+}
+html.dark, body.dark, :root:has(body.dark) { --noc-ink:#e5eff6; --noc-muted:#a5b7c5; --noc-bg:#0c1c2a; --noc-surface:#142a3a; --noc-line:#31495a; --noc-accent:#67d5c6; }
+html,body {font-family:'Segoe UI',system-ui,-apple-system,sans-serif; font-feature-settings:'tnum';}
+body {background:var(--noc-bg); color:var(--noc-ink);}
+#root > .min-h-screen, #root .min-h-screen.xl\:flex {background:var(--noc-bg);}
+/* Existing React sidebar and header: retain all visibility and handlers. */
+#root aside.fixed {background:linear-gradient(165deg,#122e41 0%,#0b2131 70%); color:#d9e8f1; border-right:1px solid #294a5c; padding-inline:14px; box-shadow:3px 0 16px #061b2c19;}
+#root aside.fixed > div:first-child {padding-block:26px 23px; border-bottom:1px solid #2e4b5c; margin-bottom:14px;}
+#root aside.fixed > div:first-child a {gap:10px; justify-content:flex-start; width:100%;}
+#root aside.fixed > div:first-child a::before {content:''; display:inline-block; flex:0 0 35px; height:35px; border-radius:10px; background:#103d46 url('/assets/andhara-noc-v560.svg') center/35px 35px no-repeat;}
+#root aside.fixed > div:first-child :is(h1,span) {color:#f0fafb; font-size:20px; line-height:1.14; letter-spacing:-.6px; text-align:left; overflow-wrap:anywhere;}
+#root aside.fixed[class~='w-[90px]'] > div:first-child a {justify-content:center;}
+#root aside.fixed[class~='w-[90px]'] > div:first-child a::before {display:none;}
+#root aside.fixed .menu-item {border-radius:7px; padding-block:12px; border-left:3px solid transparent; font-weight:600; color:#b9cfdd; min-height:44px;}
+#root aside.fixed .menu-item :is(.menu-item-icon-size,.menu-item-text) {color:inherit;}
+#root aside.fixed .menu-item-active {background:#214859; color:#9bf2df; border-left-color:#40d4b8;}
+#root aside.fixed .menu-item-inactive:hover, #root aside.fixed .menu-dropdown-item:hover {background:#1d3a4d; color:#fff;}
+#root aside.fixed .menu-dropdown-item {color:#c3d4df;}
+#root aside.fixed .menu-dropdown-item-active {background:#214859;color:#9bf2df;}
+#root aside.fixed > div:last-child {border-top:1px solid #2e4b5c; padding-top:14px;}
+#root aside.fixed > div:last-child p {color:#a6becd;}
+#root aside.fixed > div:last-child a {color:#86dbd1;}
+#root header.sticky {background:var(--noc-surface); border-bottom:1px solid var(--noc-line); box-shadow:0 3px 10px #1024340b;}
+#root header.sticky button {border-radius:8px;}
+#root header.sticky input {border-radius:8px;}
+#root header.sticky > div {min-width:0;}
+/* A more compact workspace, without changing sidebar state or breakpoint behavior. */
+@media(min-width:1024px) {
+ #root aside.fixed[class~='w-[290px]'] {width:238px;}
+ #root aside.fixed[class~='w-[90px]'] {width:76px;}
+ #root .min-h-screen.xl\:flex > div[class~='lg:ml-[290px]'] {margin-left:238px; min-width:0;}
+ #root .min-h-screen.xl\:flex > div[class~='lg:ml-[90px]'] {margin-left:76px; min-width:0;}
+}
+#root .min-h-screen.xl\:flex > div.flex-1 {min-width:0;}
+#root .min-h-screen.xl\:flex > div.flex-1 > div[class*='max-w-'] {max-width:100%; padding:clamp(12px,1.5vw,24px);}
+/* Cards, typography, forms and dialogs */
+#root h1,#root h2,#root h3 {letter-spacing:-.025em;}
+#root :is(div,section,article)[class~='rounded-2xl']:not([class*='bg-black']),
+#root :is(div,section,article)[class~='rounded-xl']:not([class*='bg-black']) {border-radius:10px;}
+#root :is(div,section,article)[class~='bg-white'][class~='border']:not([class*='bg-black']) {border-color:var(--noc-line);}
+#root :is(div,section,article)[class~='bg-white'][class*='shadow-sm'] {box-shadow:0 2px 6px #17384c0b;}
+#root :is(input:not([type='checkbox']):not([type='radio']):not([type='range']),select,textarea) {border-radius:7px;}
+#root :is(button,a,input,select,textarea,summary):focus-visible {outline:2px solid #269c96; outline-offset:2px;}
+#root button[class*='bg-purple'],#root button[class*='bg-brand'],#root button[class*='bg-blue'] {border-radius:7px; font-weight:600;}
+#root [role='dialog'] {border-radius:12px; box-shadow:0 20px 65px #071a2e55;}
+#root [role='dialog'] header {border-bottom-color:var(--noc-line);}
+#root nav:not(aside nav) button {font-weight:600;}
+/* Device table: sticky elements remain controlled by original CSS. */
+#root table {font-variant-numeric:tabular-nums; font-size:12px; border-collapse:separate; border-spacing:0;}
+#root table thead th {background:#dce8ef; color:#294556; border-bottom:1px solid #b9cbd6; font-weight:700; font-size:11px; letter-spacing:.025em; padding-block:11px;}
+#root table tbody td {border-bottom:1px solid var(--noc-line); padding-block:9px;}
+#root table tbody tr:nth-child(even) > td {background-color:#f4f8fa;}
+#root table tbody tr:hover > td {background-color:#e8f3f5;}
+.dark #root table thead th, #root .dark table thead th {background:#243f50; color:#dceaf4; border-bottom-color:#3d5565;}
+.dark #root table tbody tr:nth-child(even)>td, #root .dark table tbody tr:nth-child(even)>td {background-color:#182f40;}
+.dark #root table tbody tr:hover>td, #root .dark table tbody tr:hover>td {background-color:#214354;}
+/* WAN accordions and detail sections */
+#root details[class*='rounded'] {border-color:var(--noc-line);}
+#root details[class*='rounded'] > summary {background:var(--noc-bg); border-left:3px solid #008980; border-radius:6px; padding:12px 15px;}
+#root details[class*='rounded'][open] > summary {margin-bottom:10px;}
+#root details[class*='rounded'] > summary:hover {box-shadow:inset 0 0 0 1px #3e9f9b;}
+/* Sign-in screen: visual background and product identity; no form replacement. */
+#root .min-h-screen.flex.flex-col.justify-center {background:radial-gradient(ellipse at 17% 25%,#1e6370 0%,transparent 38%),linear-gradient(135deg,#0a1e30,#173b50 62%,#0b2737); min-height:100vh;}
+#root .min-h-screen.flex.flex-col.justify-center > div > div {border-radius:18px; box-shadow:0 24px 80px #00101d66; border:1px solid var(--noc-line);}
+#root .min-h-screen.flex.flex-col.justify-center h2::before {content:''; display:block; margin:0 auto 14px; width:60px;height:60px;background:url('/assets/andhara-noc-v560.svg') center/contain no-repeat;}
+#root .min-h-screen.flex.flex-col.justify-center h2 {font-size:26px;}
+@media(max-width:640px) {
+ #root table {font-size:11px;}
+ #root table tbody td {padding-block:8px;}
+ #root details[class*='rounded'] > summary {padding:10px;}
+}
+@media(prefers-reduced-motion:reduce) {#root aside.fixed,#root .min-h-screen.xl\:flex > div.flex-1 {transition-duration:.01ms;}}

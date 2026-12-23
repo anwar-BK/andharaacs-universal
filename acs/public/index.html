@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AndharaACS | Aurora Teal</title>
+    <meta name="description" content="AndharaACS Network Operations — ONT management and monitoring" />
+    <script type="module" crossorigin src="/assets/index-BIwpXSQ6.js?v=5.7-rc11"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-DUGSp_OB.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-w27N2XzT.css">
+    <!-- ANDHARAACS_THEME_V560 -->
+  
+  <link rel="stylesheet" href="/assets/andhara-noc-v560.css">
+  <!-- ANDHARAACS_THEME_V561 -->
+  
+  <link rel="stylesheet" href="/assets/andhara-noc-v561.css">
+<!-- ANDHARAACS_THEME_V564_AURORA -->
+<link rel="icon" type="image/svg+xml" href="/assets/andhara-aurora-logo.svg">
+<link rel="stylesheet" href="/assets/andhara-aurora-v564.css">
+</head>
+  <body class="dark:bg-gray-900">
+    <div id="root"></div>
+    <!-- ANDHARAACS_V567_CLEAN_INDICATORS -->
+    <script>
+(() => {
+  'use strict';
+  const css=document.createElement('style');
+  css.textContent=`#zakq{position:fixed;right:12px;bottom:12px;z-index:2147482999;width:min(430px,calc(100vw - 24px));font:13px system-ui,sans-serif;color:#17233b;display:none}#zakq button{font:inherit;cursor:pointer;color:inherit}#zakq .zq-toggle{display:block;margin-left:auto;background:#173c35;color:white;border:1px solid #437d6d;border-radius:8px;padding:9px 14px;box-shadow:0 2px 10px #0003}#zakq .zq-body{margin-top:6px;background:#fff;border:1px solid #d7dfeb;border-radius:10px;box-shadow:0 5px 24px #0003;max-height:min(54vh,440px);overflow:auto;padding:12px}#zakq .zq-title{font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:6px}#zakq .zq-title button{border:1px solid #cbd5e1;background:transparent;border-radius:5px;padding:4px 8px}#zakq .zq-note{font-size:11px;color:#667085;margin:5px 0 8px}#zakq .zq-row{padding:8px 0;border-top:1px solid #e2e8f0;overflow-wrap:anywhere}#zakq .zq-state{display:inline-block;font-size:11px;border-radius:4px;padding:2px 6px;background:#fef3c7;color:#92400e;margin:3px 0}#zakq .zq-expired{background:#e5e7eb;color:#374151}#zakq .zq-ok{color:#166534}#zakq .zq-error{color:#b91c1c}.dark #zakq .zq-body{background:#17212f;color:#e5e7eb;border-color:#45546a}.dark #zakq .zq-note{color:#b3bfd0}.dark #zakq .zq-row{border-color:#45546a}.dark #zakq .zq-ok{color:#86efac}.dark #zakq .zq-error{color:#fca5a5}`;
+  document.head.append(css);
+  const box=document.createElement('aside');box.id='zakq';box.setAttribute('aria-label','Antrean Summon');
+  const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
+  const toggle=make('button','zq-toggle','Antrean Summon · memuat');toggle.type='button';toggle.setAttribute('aria-expanded','false');
+  const body=make('section','zq-body');body.hidden=true;
+  const title=make('div','zq-title');title.append(make('span','','Antrean Summon ACS'));
+  const refresh=make('button','','Perbarui');refresh.type='button';title.append(refresh);
+  const note=make('div','zq-note','Dibaca dari antrean ACS setiap 5 detik. Tidak mengirim perintah ke ONT.');
+  const list=make('div','');list.setAttribute('aria-live','polite');
+  const footer=make('div','zq-note','Task yang hilang dari antrean belum tentu berhasil. Status pelaksanaan RPC tidak ditampilkan.');
+  body.append(title,note,list,footer);box.append(toggle,body);document.body.append(box);
+  let busy=false, lastToken=null, seen=new Map(), recent=[];
+  const activePage=()=>/^\/devices\/?$/.test(location.pathname)&&!!sessionStorage.getItem('auth_token');
+  const fmt=t=>t===null?'—':new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' WIB';
+  const dur=ms=>{const n=Math.max(0,Math.ceil(ms/1000));return Math.floor(n/60)+'m '+n%60+'d';};
+  function nameFor(serial){for(const tr of document.querySelectorAll('#root table tbody tr')){const cells=[...tr.querySelectorAll('td')];if(cells.some(c=>c.textContent.trim()===serial)){const n=cells[0]?.textContent.trim();return n&&n!=='—'&&n!=='-'?n:'';}}return '';}
+  function render(data){
+    const current=new Map(data.tasks.map(t=>[t.id,t]));
+    for(const [id,t] of seen) if(!current.has(id)) recent.unshift({...t,removedAt:data.at});
+    recent=recent.filter(t=>!current.has(t.id)&&data.at-t.removedAt<600000).slice(0,5);seen=current;
+    box.style.display=data.active>0?'block':'none';
+    if(data.active<=0){body.hidden=true;toggle.setAttribute('aria-expanded','false');}
+    toggle.textContent=`Antrean Summon ${data.active}/${data.limit}`+(data.expired?` · ${data.expired} kedaluwarsa`:'');
+    note.textContent=`Diperbarui ${fmt(data.at)} · ${data.active>=data.limit?'Antrean penuh':'Slot tersedia: '+Math.max(0,data.limit-data.active)}.`;
+    if(data.automatic){const m=data.automatic;note.textContent+=' Auto: '+(!m.enabled?'OFF':m.paused?'Dijeda (cek log)':m.status==='waiting-task'?'Menunggu Task':m.status==='queued'?'Task dikirim':m.status==='cwmp-off'?'CWMP OFF':'Aktif')+'.';}
+    list.replaceChildren();
+    if(!data.tasks.length)list.append(make('div','zq-ok','Tidak ada Task mengantre.'));
+    for(const t of data.tasks){const row=make('div','zq-row');const name=nameFor(t.serial);row.append(make('strong','',name?name+' · '+t.serial:t.serial),make('div','zq-note',t.device),make('span','zq-state'+(t.expired?' zq-expired':''),t.expired?'Kedaluwarsa · tidak dihitung':'Menunggu Inform / penyelesaian'),make('div','','Masuk '+fmt(t.createdAt)+' · '+(t.expiresAt===null?'Tanpa batas waktu tercatat':t.expired?'Sudah lewat batas':'Sisa '+dur(t.expiresAt-data.at))),make('div','zq-note',t.type+(t.parameterCount===null?'':' · '+t.parameterCount+' parameter')));list.append(row);}
+    if(recent.length){list.append(make('div','zq-note','Baru keluar dari antrean (hasil belum terverifikasi):'));for(const t of recent){const row=make('div','zq-row');row.append(make('strong','',t.serial),make('div','zq-note','Keluar '+fmt(t.removedAt)));list.append(row);}}
+  }
+  async function poll(){
+    const token=sessionStorage.getItem('auth_token');
+    if(token!==lastToken){seen.clear();recent=[];list.replaceChildren();lastToken=token;}
+    if(!activePage()){box.style.display='none';return;}
+    if(busy||document.hidden)return;busy=true;
+    try{const r=await fetch('/api/zak-safety/queue',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.tasks)||!Number.isFinite(d.active))throw Error('Data antrean tidak valid');if(activePage()&&token===sessionStorage.getItem('auth_token'))render(d);}
+    catch(e){if(!activePage()||token!==sessionStorage.getItem('auth_token'))return;box.style.display='block';toggle.textContent='Antrean Summon · tidak diketahui';note.textContent='Gagal membaca status. Data terakhir tidak dapat dipastikan.';list.replaceChildren(make('div','zq-error',String(e.message||'Gagal memuat')));}
+    finally{busy=false;}
+  }
+  toggle.addEventListener('click',()=>{body.hidden=!body.hidden;toggle.setAttribute('aria-expanded',String(!body.hidden));if(!body.hidden)poll();});refresh.addEventListener('click',poll);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});window.addEventListener('popstate',poll);setInterval(poll,5000);poll();
+})();
+    </script>
+  <script src="/license-link.js" defer></script>
+</body>
+</html>

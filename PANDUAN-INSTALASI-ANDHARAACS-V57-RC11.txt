@@ -1,0 +1,95 @@
+ANDHARAACS UNIVERSAL V5.7 RC11
+PANDUAN AUTO INSTALLER
+================================================
+Status kandidat LAB - belum final produksi.
+
+TARGET RAM
+- Full STB ARM64: minimum 1 GB + swap aktif
+  sekitar 512 MiB (disarankan 1-2 GB pada SSD/HDD).
+- Full Standard: minimum 2 GB, CPU kompatibel MongoDB.
+- Panel Only: pakai GenieACS yang sudah ada.
+Angka RAM adalah target, belum terbukti dalam uji
+beban fisik. Bukan jaminan kapasitas jumlah ONT.
+
+1. SIAPKAN SERVER
+   Server/VM baru Ubuntu, Debian, atau Armbian 64-bit.
+   Systemd, akses root/sudo, internet.
+   Full STB: GenieACS native; MongoDB container lokal.
+   Full Standard: GenieACS + MongoDB Docker Compose.
+   Docker lokal minimum 28 untuk Full.
+   CPU ARM lama akan memakai MongoDB 4.4.18 Legacy
+   yang sudah EOL: hanya untuk LAB lokal. Installer
+   meminta persetujuan, jangan gunakan produksi.
+
+2. EKSTRAK ZIP SELURUHNYA
+   Masuk folder yang berisi install.sh, misalnya:
+   cd /root/ANDHARAACS-UNIVERSAL-V57-RC11
+
+3. JALANKAN
+   sudo bash install.sh
+
+   1 = Full Installation
+       Otomatis memilih STB 1 GB atau Standard 2 GB.
+       Paket dasar, Node.js, Docker, GenieACS,
+       MongoDB dan panel dipasang otomatis.
+   2 = Panel Only
+       Paket dasar, Node.js dan panel dipasang otomatis.
+       GenieACS existing tidak diubah.
+   0 = Batal
+
+   Jika ada lebih dari satu IP, pilih IP server
+   yang dapat dijangkau ONT untuk CWMP.
+   Tunggu hasil health check dan alamat panel.
+
+4. BUKA PANEL
+   http://IP_SERVER:2997/setup
+
+   Gunakan kode setup yang dicetak di terminal.
+   Jika kode tidak tampil:
+   sudo journalctl -u andharaacs-v57-lab -b -n 40 --no-pager
+   Isi akun admin, tes NBI, lakukan aktivasi lisensi.
+
+5. PORT
+   2997  : panel LAN IPv4
+   7547  : CWMP (Full, IP server terpilih)
+   7557  : NBI (Full, loopback)
+   7567  : FS (Full, loopback)
+   27017 : MongoDB Full Standard internal Docker;
+           Full STB loopback host + autentikasi.
+   Jangan membuka akses panel HTTP, NBI, FS
+   atau MongoDB ke internet.
+   Jaringan admin nonstandar, contohnya:
+   sudo bash install.sh --panel-cidrs 20.20.10.0/24,50.50.50.0/24
+
+6. OPSIONAL
+   Pilih profil secara eksplisit:
+   sudo bash install.sh --mode full --profile stb
+   sudo bash install.sh --mode full --profile standard
+   sudo bash install.sh --mode panel-only
+
+   Cek rencana (tanpa instalasi):
+   bash install.sh --mode full --profile stb --plan
+
+   Cek RAM/swap:
+   free -h
+
+   Cek panel:
+   systemctl status andharaacs-v57-lab --no-pager
+
+   Cek engine native STB (setelah Full STB terpasang):
+   systemctl status andharaacs-v57-lab-cwmp --no-pager
+   systemctl status andharaacs-v57-lab-nbi --no-pager
+   systemctl status andharaacs-v57-lab-fs --no-pager
+
+CATATAN
+- Installer bukan updater, jangan timpa ACS lama.
+- Jika STB 1 GB belum memiliki swap, siapkan swap
+  di penyimpanan yang aman; installer tidak
+  otomatis menulis swap ke flash/eMMC.
+- ARM64 lama (Cortex-A53) menggunakan database EOL
+  dan wajib dibatasi pada LAB terisolasi.
+- Tidak ada data ONT yang diubah saat instalasi.
+- License Center terpisah perlu disiapkan operator.
+- Instalasi aktual/boot ulang dan uji ONT fisik
+  pada RAM 1 GB dan 2 GB masih perlu dilakukan.
+================================================

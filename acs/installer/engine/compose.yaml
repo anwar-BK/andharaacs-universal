@@ -1,0 +1,55 @@
+x-engine: &engine
+  image: andharaacs-v57-lab-genieacs:1.2.16
+  restart: unless-stopped
+  environment:
+    GENIEACS_MONGODB_CONNECTION_URL: mongodb://andhara:${ACS_MONGO_APP_PASSWORD:?required}@mongo:27017/genieacs?authSource=genieacs
+    GENIEACS_CWMP_INTERFACE: '0.0.0.0'
+    GENIEACS_NBI_INTERFACE: '0.0.0.0'
+    GENIEACS_FS_INTERFACE: '0.0.0.0'
+    GENIEACS_CWMP_WORKER_PROCESSES: '1'
+    GENIEACS_NBI_WORKER_PROCESSES: '1'
+    GENIEACS_FS_WORKER_PROCESSES: '1'
+    NODE_OPTIONS: --max-old-space-size=${ACS_ENGINE_HEAP_MB:?required}
+  depends_on:
+    mongo:
+      condition: service_healthy
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: '10m', max-file: '3'}
+services:
+  mongo:
+    image: mongo:7.0
+    command: [mongod, --wiredTigerCacheSizeGB, "${ACS_MONGO_CACHE_GB:?required}", --setParameter, maxIndexBuildMemoryUsageMegabytes=64]
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${ACS_MONGO_ROOT_PASSWORD:?required}
+      ACS_MONGO_APP_PASSWORD: ${ACS_MONGO_APP_PASSWORD:?required}
+    volumes:
+      - mongo-data:/data/db
+      - ./init-mongo.js:/docker-entrypoint-initdb.d/10-andhara.js:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'mongosh --quiet --username root --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ping:1}).ok" | grep -qx 1']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '3'}
+  cwmp:
+    <<: *engine
+    build: .
+    command: [genieacs-cwmp]
+    ports: ['${ACS_CWMP_BIND:?required}:7547:7547']
+  nbi:
+    <<: *engine
+    command: [genieacs-nbi]
+    ports: ['127.0.0.1:7557:7557']
+  fs:
+    <<: *engine
+    command: [genieacs-fs]
+    ports: ['127.0.0.1:7567:7567']
+volumes:
+  mongo-data:

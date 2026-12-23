@@ -1,2 +1,52 @@
-# andharaacs-universal
-AndharaACS Universal V5.7 RC11 — public preview panel NOC dan TR-069 berbasis GenieACS. Kandidat LAB.
+# AndharaACS Universal V5.7 RC11 — Public Preview
+
+AndharaACS adalah panel NOC untuk manajemen dan monitoring perangkat ONT melalui GenieACS/TR-069, dikembangkan oleh ANDHARA.
+
+**Status: Release Candidate untuk LAB/pengujian, bukan rilis produksi.** Jangan gunakan untuk mengganti ACS pelanggan yang sedang berjalan. Belum dilakukan instalasi fisik di seluruh target RAM atau pengujian seluruh model ONT. Publikasi ini menyediakan source panel dan installer untuk evaluasi; mekanisme lisensi komersial tetap aktif. Infrastruktur License Center produksi dan aktivasi trial publik terpusat belum tersedia. Hubungi operator ANDHARA untuk aktivasi evaluasi. Source pusat lisensi/alat penerbit tidak dipublikasikan.
+
+## Instalasi
+
+Gunakan server/VM Linux Debian, Ubuntu, atau Armbian 64-bit yang kompatibel, systemd, akses root dan internet.
+
+Download ZIP source melalui tombol **Code → Download ZIP**, ekstrak seluruh folder, masuk ke folder yang berisi `install.sh`, lalu jalankan:
+
+```bash
+sudo bash install.sh
+```
+
+- **1. Full Installation**: installer memasang dependency, Node.js, GenieACS, MongoDB, dan panel otomatis. Profil dipilih menurut CPU/RAM.
+- **2. Panel Only**: installer hanya memasang dependency panel; GenieACS existing tidak diubah.
+- **0. Batal**.
+
+Setelah instalasi berhasil, buka `http://IP_SERVER:2997/setup`, masukkan kode setup, dan konfigurasi akun admin serta NBI. Akses panel dibatasi ke LAN IPv4 yang diizinkan. Jangan expose panel HTTP, NBI, FS, MongoDB atau CWMP ke internet tanpa proteksi yang sesuai.
+
+## Target spesifikasi
+
+| Profil | Target minimum | Catatan |
+| --- | --- | --- |
+| STB ARM64 | 1 GB + swap aktif sekitar 512 MiB | GenieACS native dan MongoDB container lokal |
+| Standard AMD64/ARM64 | 2 GB | CPU kompatibel MongoDB modern; Docker lokal versi 28+ |
+| Panel Only | 1 GB (target) | GenieACS existing |
+
+STB ARMv8.0 lama (misalnya Cortex-A53) menggunakan MongoDB 4.4.18 Legacy **hanya LAB lokal**, karena versi ini tidak lagi mendapat pembaruan keamanan. Membutuhkan persetujuan eksplisit, tidak layak dianggap sebagai jalur produksi. Target RAM bukan hasil uji kapasitas jumlah ONT.
+
+Panduan lengkap: [PANDUAN-INSTALASI-ANDHARAACS-V57-RC11.txt](PANDUAN-INSTALASI-ANDHARAACS-V57-RC11.txt).
+
+## Fitur kandidat
+- Dashboard monitoring ONT serta informasi detail perangkat.
+- Discovery parameter aktual dan dukungan beberapa profil Huawei, FiberHome, ZTE serta vendor lain.
+- Pengaturan WAN PPPoE, DHCP, IP Static, Bridge, VLAN/binding dan SSID sesuai parameter writable yang tersedia.
+- Review preset, pemeriksaan tujuan task, perlindungan WAN manajemen.
+- Setup Wizard, Full/Panel Only, akses LAN, client lisensi.
+
+Tidak semua ONT mendukung seluruh operasi. Uji ONT LAB terlebih dahulu; perubahan WAN/SSID dapat memutus Internet/WiFi sementara.
+
+## Pengujian developer
+
+```bash
+bash verify.sh
+```
+
+Source panel memiliki 134 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
+
+Public preview ini bukan jaminan dukungan produksi. Ketentuan distribusi komersial belum ditetapkan; dependency pihak ketiga tetap mengikuti lisensi masing-masing. Tidak terdapat database pelanggan, private key, kredensial gateway, atau state lisensi produksi dalam paket.

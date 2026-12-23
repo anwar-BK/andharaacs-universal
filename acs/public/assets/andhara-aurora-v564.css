@@ -1,0 +1,87 @@
+/* AndharaACS Aurora Teal — presentation only */
+:root{
+ --aur-ink:#102b3d;--aur-muted:#4f7078;--aur-bg:#eefafb;--aur-paper:#ffffff;--aur-line:#cbe7e8;--aur-accent:#00877f;--aur-soft:#d9f7f3;--aur-shadow:0 5px 18px #0b718914;--noc-bg:var(--aur-bg);--noc-surface:var(--aur-paper);--noc-ink:var(--aur-ink);--noc-muted:var(--aur-muted);--noc-line:var(--aur-line);--noc-accent:var(--aur-accent);
+ --color-brand-50:#effcfb;--color-brand-100:#cff6ef;--color-brand-200:#a7eee4;--color-brand-300:#4fd9c6;--color-brand-400:#21c5b6;--color-brand-500:#0bb5a6;--color-brand-600:#00877f;--color-brand-700:#006b67;--color-brand-800:#065653;--color-brand-900:#0b3142;
+ --color-purple-50:#effcfb;--color-purple-100:#cff6ef;--color-purple-200:#a7eee4;--color-purple-300:#4fd9c6;--color-purple-400:#21c5b6;--color-purple-500:#0bb5a6;--color-purple-600:#00877f;--color-purple-700:#006b67;--color-purple-800:#065653;--color-purple-900:#0b3142;
+ --color-blue-50:#e9f9fb;--color-blue-100:#d4f1f4;--color-blue-200:#b2e7ed;--color-blue-300:#83d2dc;--color-blue-400:#4db5c4;--color-blue-500:#188e9f;--color-blue-600:#097384;--color-blue-700:#075d71;--color-blue-800:#104a5a;--color-blue-900:#103d4c;
+}
+html.dark,body.dark,:root:has(body.dark){--aur-ink:#e6f9fb;--aur-muted:#a8cbd0;--aur-bg:#091f2b;--aur-paper:#102f3d;--aur-line:#29515c;--aur-accent:#6be4d1;--aur-soft:#16454b;--aur-shadow:0 6px 20px #0003;--noc-bg:var(--aur-bg);--noc-surface:var(--aur-paper);--noc-ink:var(--aur-ink);--noc-muted:var(--aur-muted);--noc-line:var(--aur-line);--noc-accent:var(--aur-accent)}
+html,body{background:var(--aur-bg);color:var(--aur-ink)}
+#root>.min-h-screen,#root .min-h-screen.xl\:flex{background:radial-gradient(ellipse at 96% 0%,#9eece944 0,transparent 45%),linear-gradient(135deg,var(--aur-bg),var(--aur-paper) 165%)}
+/* Floating sidebar, with vector aurora waves matching the reference. */
+#root aside.fixed{background:url('/assets/andhara-aurora-wave.svg') bottom center/100% auto no-repeat,linear-gradient(155deg,#08616a 0%,#064553 32%,#0b3142 100%);border:1px solid #217a81;color:#e6fafb;border-radius:26px;box-shadow:0 10px 28px #07576b29;padding-inline:13px;}
+#root aside.fixed>div:first-child{border:0;padding-block:24px 20px;margin-bottom:2px}
+#root aside.fixed>div:first-child a::before{background:transparent url('/assets/andhara-aurora-logo.svg') center/contain no-repeat;width:42px;height:42px;flex-basis:42px;border-radius:0}
+#root aside.fixed>div:first-child :is(h1,span){font-size:19px;color:#fff;letter-spacing:-.045em;line-height:1.13}
+#root aside.fixed .menu-item{border:0;border-radius:999px;min-height:43px;color:#e6f5f7;padding:10px 13px;font-weight:600}
+#root aside.fixed .menu-item-active{background:linear-gradient(120deg,#0bb5a6,#008b88);color:#fff;box-shadow:0 5px 15px #001e2a38,inset 0 1px 0 #ffffff55}
+#root aside.fixed .menu-item-inactive:hover,#root aside.fixed .menu-dropdown-item:hover{background:#ffffff18;color:white}
+#root aside.fixed .menu-dropdown-item{border-radius:999px;color:#e0f6f5}
+#root aside.fixed>div:last-child{border:0;padding-top:6px;position:relative;color:white}
+#root aside.fixed>div:last-child p,#root aside.fixed>div:last-child a{color:#e0f7f6}
+#root aside.fixed .aurora-credits{font-size:11px;color:#d0f1ed;margin:8px 0 0;background:#072f3cbb;border-radius:14px;padding:6px 8px;overflow-wrap:anywhere}
+#root aside.fixed .aurora-credits summary{cursor:pointer;list-style:none;font-size:10px}
+#root aside.fixed .aurora-credits summary::after{content:' ▾'}
+#root aside.fixed .aurora-brand-footer{font-size:12px;font-weight:700;letter-spacing:.02em;color:white}
+@media(min-width:1024px){
+ #root aside.fixed{top:12px;left:12px;height:calc(100dvh - 24px);max-height:calc(100vh - 24px)}
+ #root aside.fixed[class~='w-[290px]']{width:228px}
+ #root aside.fixed[class~='w-[90px]']{width:70px;padding-inline:8px}
+ #root .min-h-screen.xl\:flex>div[class~='lg:ml-[290px]']{margin-left:252px;min-width:0}
+ #root .min-h-screen.xl\:flex>div[class~='lg:ml-[90px]']{margin-left:94px;min-width:0}
+}
+@media(max-width:1023px){#root aside.fixed{border-radius:0 24px 24px 0;max-height:calc(100dvh - 64px)} }
+#root header.sticky{background:var(--aur-paper);border:1px solid var(--aur-line);border-radius:24px;box-shadow:var(--aur-shadow);margin:12px 14px 0 0;top:8px}
+@media(max-width:1023px){#root header.sticky{margin:8px;top:0}}
+#root .min-h-screen.xl\:flex>div.flex-1>div[class*='max-w-']{padding:clamp(12px,1.5vw,22px) 14px 24px 0;max-width:100%}
+@media(max-width:1023px){#root .min-h-screen.xl\:flex>div.flex-1>div[class*='max-w-']{padding:12px}}
+/* Cards, tabs, controls — avoid sharp boxes and retain interaction states. */
+#root :is(div,section,article,fieldset)[class*='rounded']:not([class*='bg-black']):not([class~='rounded-full']):not([class*='fixed']):not([class*='absolute']){border-radius:20px}
+#root :is(div,section,article)[class~='bg-white'][class~='border']{border-color:var(--aur-line);box-shadow:var(--aur-shadow)}
+#root :is(input:not([type='checkbox']):not([type='radio']):not([type='range']),select,textarea){border-radius:999px;border-color:var(--aur-line)}
+#root textarea{border-radius:18px}
+#root :is(button,a)[class*='rounded'],#root header.sticky button,#root header.sticky input,#root :is(button,a)[role='tab']{border-radius:999px}
+#root :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid #0b9f93;outline-offset:2px}
+#root button:disabled{cursor:not-allowed}
+#root [role='dialog']{border-radius:24px;box-shadow:0 24px 60px #083b4b55}
+#root [role='alert']{border-radius:18px}
+/* Dashboard: soft mint tiles, no dark banner from the old workspace. */
+#root div.grid:has(+ #zak-noc-top){background:transparent;border:0;box-shadow:none;border-radius:24px;padding:0;gap:14px;margin-bottom:14px}
+#root div.grid:has(+ #zak-noc-top)::before{content:'Dasbor';font-size:26px;letter-spacing:-.04em;color:var(--aur-ink);padding:4px 0;font-weight:750}
+#root div.grid:has(+ #zak-noc-top)>div{background:linear-gradient(140deg,var(--aur-paper),var(--aur-soft));border:1px solid var(--aur-line);border-radius:22px;box-shadow:var(--aur-shadow);color:var(--aur-ink)}
+#root div.grid:has(+ #zak-noc-top)>div:nth-child(2){background:linear-gradient(135deg,var(--aur-paper),#d8f9e8)}
+#root div.grid:has(+ #zak-noc-top)>div:nth-child(3){background:linear-gradient(135deg,var(--aur-paper),#e5f4f7)}
+#root div.grid:has(+ #zak-noc-top)>div:nth-child(4){background:linear-gradient(135deg,var(--aur-paper),#fff0f1)}
+#root div.grid:has(+ #zak-noc-top)>div>div{padding:17px}
+#root div.grid:has(+ #zak-noc-top) :is(h3,p){color:var(--aur-ink)}
+#root div.grid:has(+ #zak-noc-top) p:has(>.tabular-nums),#root div.grid:has(+ #zak-noc-top) p.tabular-nums{font-size:32px;line-height:1.12}
+#zak-noc-top>div>div.grid{gap:12px}
+#zak-noc-top>div>div.grid>button[aria-pressed]{display:block;text-align:left;min-height:88px;padding:14px 17px;border-radius:20px;border:1px solid var(--aur-line);background:linear-gradient(140deg,var(--aur-paper),var(--aur-bg));box-shadow:var(--aur-shadow);color:var(--aur-ink)}
+#zak-noc-top>div>div.grid>button[aria-pressed]>div:nth-child(2){font-size:25px;line-height:1.25;margin-block:4px}
+#zak-noc-top>div>div.grid>button[aria-pressed]>div:first-child{color:var(--aur-muted)}
+#zak-noc-top>div>div.grid>button[aria-pressed]>small{color:var(--aur-accent)}
+#zak-noc-top>div>div.grid>button[aria-pressed='true']{border:1px solid #0bb5a6!important;box-shadow:0 0 0 2px #0bb5a625!important}
+#zak-noc-top>div>section{border-radius:23px;border:1px solid var(--aur-line);box-shadow:var(--aur-shadow)}
+#zak-noc-top>div>section:not(#zak-noc-results){background:radial-gradient(ellipse at 100% 100%,#4fd9c655,transparent 50%),linear-gradient(110deg,var(--aur-paper),var(--aur-bg))}
+#zak-noc-results button{border-radius:999px!important}
+/* Tables: soft header and rounded outer frame, no column or action removed. */
+#root table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#root table thead th{background:#dff3f3;color:#123c48;border-bottom:1px solid #c6e6e6;padding-block:12px;letter-spacing:0;font-size:11px}
+#root table thead th:first-child{border-top-left-radius:15px}#root table thead th:last-child{border-top-right-radius:15px}
+#root table tbody td{padding-block:10px;border-bottom:1px solid var(--aur-line)}
+#root table tbody tr:nth-child(even)>td{background:#f1fafa}#root table tbody tr:hover>td{background:#dff5f2}
+#root table tbody tr:last-child td:first-child{border-bottom-left-radius:15px}#root table tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
+#root table tbody td:last-child button{border-radius:50%;min-width:28px;min-height:28px}
+#root details[class*='rounded']{border-radius:22px;border-color:var(--aur-line)}
+#root details[class*='rounded']>summary{border-radius:18px;border:1px solid var(--aur-line);background:linear-gradient(135deg,var(--aur-paper),var(--aur-bg));padding:14px 16px}
+#root details[class*='rounded'][open]>summary{box-shadow:var(--aur-shadow)}
+#root .min-h-screen.flex.flex-col.justify-center{background:radial-gradient(ellipse at 10% 90%,#13c6b988,transparent 45%),radial-gradient(ellipse at 90% 0%,#4fd9c688,transparent 42%),linear-gradient(125deg,#0b3142,#08616a 65%,#0bb5a6)}
+#root .min-h-screen.flex.flex-col.justify-center>div>div{border-radius:28px}
+#root .min-h-screen.flex.flex-col.justify-center h2::before{background:url('/assets/andhara-aurora-logo.svg') center/contain no-repeat}
+#zakq .zq-toggle,#zakq .zq-state,body>div[role='status']{border-radius:999px!important}
+#zakq .zq-body{border-radius:22px!important}
+.dark #root div.grid:has(+ #zak-noc-top)>div,#root .dark div.grid:has(+ #zak-noc-top)>div{background:linear-gradient(140deg,var(--aur-paper),var(--aur-soft));color:var(--aur-ink)}
+.dark #root table thead th,#root .dark table thead th{background:#194650;color:#e0f5f4;border-color:#31616a}
+.dark #root table tbody tr:nth-child(even)>td,#root .dark table tbody tr:nth-child(even)>td{background:#122e3b}
+.dark #root table tbody tr:hover>td,#root .dark table tbody tr:hover>td{background:#1b4651}
+@media(max-width:640px){#root div.grid:has(+ #zak-noc-top){gap:8px}#root div.grid:has(+ #zak-noc-top)>div>div{padding:11px}#zak-noc-top>div>div.grid{gap:8px}#zak-noc-top>div>div.grid>button[aria-pressed]{padding:10px;min-height:76px}#root table tbody td{padding-block:9px}}

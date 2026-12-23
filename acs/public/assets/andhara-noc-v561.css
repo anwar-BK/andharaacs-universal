@@ -1,0 +1,64 @@
+/* ANDHARAACS / NOC WORKSPACE V5.6.1 - visual layer only */
+#root aside.fixed {background:linear-gradient(180deg,#102e40,#071e2b 85%);}
+#root aside.fixed .menu-item-active {box-shadow:inset 0 0 0 1px #347a80;}
+#root header.sticky {border-bottom:2px solid #1c7780;}
+/* The first dashboard metrics grid is immediately before the NOC summary. */
+#root div.grid:has(+ #zak-noc-top) {
+  background:linear-gradient(115deg,#14394c,#0a2435 80%); border:1px solid #1f4658;
+  padding:18px; border-radius:14px; gap:12px; margin-bottom:16px;
+  box-shadow:0 6px 18px #0a263521;
+}
+#root div.grid:has(+ #zak-noc-top)::before {
+  content:'ANDHARA / NETWORK OPERATIONS'; grid-column:1/-1; color:#a8dedb;
+  font-size:11px; letter-spacing:.14em; font-weight:700; padding:0 2px 2px;
+}
+#root div.grid:has(+ #zak-noc-top) > div {
+  background:#ffffff; color:#163346; border:0; border-radius:9px;
+  border-top:3px solid #4f95b6; box-shadow:none; min-width:0;
+}
+#root div.grid:has(+ #zak-noc-top) > div:nth-child(2) {border-top-color:#18a58a;}
+#root div.grid:has(+ #zak-noc-top) > div:nth-child(3) {border-top-color:#c8913d;}
+#root div.grid:has(+ #zak-noc-top) > div:nth-child(4) {border-top-color:#db6c65;}
+#root div.grid:has(+ #zak-noc-top) > div > div {padding:13px 15px;}
+#root div.grid:has(+ #zak-noc-top) h3 {font-size:12px; color:#476273;}
+#root div.grid:has(+ #zak-noc-top) p.tabular-nums,
+#root div.grid:has(+ #zak-noc-top) p:has(> .tabular-nums) {font-size:30px; line-height:1.15; color:#163346;}
+#root div.grid:has(+ #zak-noc-top) p:last-child {color:#607785;}
+/* Secondary metrics are still buttons, still filter the original table. */
+#zak-noc-top > div > div.grid {gap:8px; margin-bottom:12px;}
+#zak-noc-top > div > div.grid > button[aria-pressed] {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:3px 10px; padding:11px 12px; margin-bottom:0; border-radius:8px;
+  background:var(--noc-surface); color:var(--noc-ink); text-align:left;
+  border:1px solid var(--noc-line); min-width:0;
+}
+#zak-noc-top > div > div.grid > button[aria-pressed] > div:first-child {font-size:11px; color:var(--noc-muted);}
+#zak-noc-top > div > div.grid > button[aria-pressed] > div:nth-child(2) {grid-column:2;grid-row:1/3;font-size:25px;line-height:1; font-variant-numeric:tabular-nums;}
+#zak-noc-top > div > div.grid > button[aria-pressed] > small {font-size:10px; color:var(--noc-accent);}
+#zak-noc-top > div > div.grid > button[aria-pressed='true'] {border-color:var(--noc-accent)!important;box-shadow:inset 3px 0 0 var(--noc-accent)!important;}
+#zak-noc-top > div > section {border-radius:10px; border-color:var(--noc-line);}
+#zak-noc-top > div > section:not(#zak-noc-results) {border-left:4px solid #438d95;}
+#zak-noc-results {border-top:3px solid #18858a;}
+/* Controls in the existing desktop device toolbar can wrap, rather than clip. */
+#root div:has(> .odp-dropdown-container):has(> select) {flex-wrap:wrap; row-gap:8px;}
+#root div:has(> .odp-dropdown-container):has(> select) > div.flex {flex-wrap:wrap;}
+#root table thead th {background:#183c50; color:#f1f8fa; border-bottom-color:#315b6d; font-size:11px;}
+#root table tbody td {padding-block:11px;}
+#root table tbody tr:nth-child(even)>td {background-color:#f2f7f9;}
+#root table tbody tr:hover>td {background-color:#e2f1f2;}
+#root table tbody td:last-child button {min-width:28px;min-height:28px;}
+/* Existing WAN accordion summary, not its form or actions. */
+#root details[class*='rounded'] > summary {background:var(--noc-surface); border:1px solid var(--noc-line); border-left:4px solid #16868b; padding:14px;}
+#root details[class*='rounded'][open] > summary {box-shadow:0 3px 12px #12384a10;}
+.dark #root div.grid:has(+ #zak-noc-top) > div,#root .dark div.grid:has(+ #zak-noc-top) > div {background:#173344;color:#e3f0f5;}
+.dark #root div.grid:has(+ #zak-noc-top) :is(h3,p),#root .dark div.grid:has(+ #zak-noc-top) :is(h3,p) {color:#deecf3;}
+.dark #root table tbody tr:nth-child(even)>td,#root .dark table tbody tr:nth-child(even)>td {background:#182f40;}
+.dark #root table tbody tr:hover>td,#root .dark table tbody tr:hover>td {background:#214354;}
+@media(max-width:640px){
+ #root div.grid:has(+ #zak-noc-top){padding:10px;gap:8px;}
+ #root div.grid:has(+ #zak-noc-top)>div>div{padding:10px;}
+ #root div.grid:has(+ #zak-noc-top) p:has(> .tabular-nums){font-size:23px;}
+ #zak-noc-top > div > div.grid > button[aria-pressed]{padding:9px;gap:3px 5px;}
+ #zak-noc-top > div > div.grid > button[aria-pressed]>div:nth-child(2){font-size:20px;}
+ #root table tbody td{padding-block:9px;}
+}

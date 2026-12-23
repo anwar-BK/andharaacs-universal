@@ -1,0 +1,25 @@
+# STB: only MongoDB runs in a container. Native GenieACS uses local authenticated DB.
+services:
+  mongo:
+    image: ${ACS_MONGO_IMAGE:?required}
+    restart: unless-stopped
+    command: [mongod, --wiredTigerCacheSizeGB, "${ACS_MONGO_CACHE_GB:?required}", --setParameter, maxIndexBuildMemoryUsageMegabytes=64]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${ACS_MONGO_ROOT_PASSWORD:?required}
+      ACS_MONGO_APP_PASSWORD: ${ACS_MONGO_APP_PASSWORD:?required}
+      ACS_MONGO_SHELL: ${ACS_MONGO_SHELL:?required}
+    ports: ['127.0.0.1:27017:27017']
+    volumes:
+      - mongo-data:/data/db
+      - ./init-mongo.js:/docker-entrypoint-initdb.d/10-andhara.js:ro
+    healthcheck:
+      test: ['CMD-SHELL', '"$$ACS_MONGO_SHELL" --quiet --username root --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ping:1}).ok" | grep -qx 1']
+      interval: 5s
+      timeout: 10s
+      retries: 36
+    logging:
+      driver: json-file
+      options: {max-size: '5m', max-file: '2'}
+volumes:
+  mongo-data:

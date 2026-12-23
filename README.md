@@ -71,6 +71,7 @@ Panduan lengkap: [PANDUAN-INSTALASI-ANDHARAACS-V57-RC11.txt](PANDUAN-INSTALASI-A
 
 ## Fitur kandidat
 - Dashboard monitoring ONT serta informasi detail perangkat.
+- XSFG XSF609 (OUI 001141): RX Power signed dBm dibaca langsung dari cache parameter GPON yang telah dipastikan pada satu ONT. Mapping TX dan suhu mentah belum terverifikasi; tidak menambah task refresh otomatis untuk model ini.
 - Discovery parameter aktual dan dukungan beberapa profil Huawei, FiberHome, ZTE serta vendor lain.
 - Pengaturan WAN PPPoE, DHCP, IP Static, Bridge, VLAN/binding dan SSID sesuai parameter writable yang tersedia.
 - Review preset, pemeriksaan tujuan task, perlindungan WAN manajemen.
@@ -117,6 +118,6 @@ Pilihan PPPoE, IP Static, DHCP, Bridge serta VLAN dan port binding pada perangka
 bash verify.sh
 ```
 
-Source panel memiliki 134 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
+Source panel memiliki 140 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
 
 Public preview ini bukan jaminan dukungan produksi. Ketentuan distribusi komersial belum ditetapkan; dependency pihak ketiga tetap mengikuti lisensi masing-masing. Tidak terdapat database pelanggan, private key, kredensial gateway, atau state lisensi produksi dalam paket.

@@ -49,14 +49,30 @@ const stamp=(d,p)=>Date.parse(leaf(d,p)?._timestamp)||0;
 const model=d=>d?._deviceId?._ProductClass||'';
 function profile(d){const p=profiles[model(d)];return p&&typeof d._id==='string'&&d._id.startsWith(p.oui+'-')?p:null;}
 const round=n=>Math.round(n*100)/100;
+// XSFG XSF609 (001141) reports signed dBm, not CT-COM scaled optical power.
+// Cache-only support: do not add this model to the automatic refresh profiles.
+export const XSFG_RX_PATH=W+'X_CT-COM_GponInterfaceConfig.RXPower';
+const isXsfg609=d=>model(d)==='XSF609'&&typeof d?._id==='string'&&d._id.startsWith('001141-');
+const signedRx=v=>{
+ const n=typeof v==='number'||typeof v==='string'?numeric(v):null;
+ return n!==null&&n>=-50&&n<0?n:null;
+};
+export function cachedXsfgRx(d,legacyRx,rxPath='VirtualParameters.RXPower'){
+ if(!isXsfg609(d))return legacyRx??null;
+ const raw=signedRx(val(d,XSFG_RX_PATH)), previous=signedRx(legacyRx);
+ if(raw!==null&&(previous===null||stamp(d,XSFG_RX_PATH)>=stamp(d,rxPath)))return String(round(raw));
+ return previous===null?null:String(round(previous));
+}
+
 export function cachedMetrics(d,legacy={}){
  const p=profile(d);
  const huaweiKnown=typeof d._id==='string'&&d._id.startsWith('00259E-')&&['HG8145V5','HS8145C5'].includes(model(d));
- const optic=p?.optic||(huaweiKnown?'X_GponInterafceConfig':null);
+ const xsfg=isXsfg609(d);
+ const optic=xsfg?'X_CT-COM_GponInterfaceConfig':p?.optic||(huaweiKnown?'X_GponInterafceConfig':null);
  const o=optic?W+optic+'.':null;
  const raw=o?Object.fromEntries(['RXPower','TXPower','TransceiverTemperature'].map(k=>[k,numeric(val(d,o+k))])):{};
  let rx=null,tx=null,temp=null;
- if(o){
+ if(o&&!xsfg){
   const ct=optic.startsWith('X_CT-COM');
   const power=n=>n===null?null:ct?(n>0&&n<=65535?10*Math.log10(n)-40:null):n;
   rx=power(raw.RXPower);tx=power(raw.TXPower);temp=raw.TransceiverTemperature===null?null:ct?(raw.TransceiverTemperature>=0&&raw.TransceiverTemperature<=65535?(raw.TransceiverTemperature>=32768?raw.TransceiverTemperature-65536:raw.TransceiverTemperature)/256:null):raw.TransceiverTemperature;
@@ -66,7 +82,9 @@ export function cachedMetrics(d,legacy={}){
  }
  const rows=Object.entries(leaf(d,R+'.LANDevice.1.WLANConfiguration')||{}).filter(([k])=>/^\d+$/.test(k));
  let count=0,known=0;for(const [,w] of rows){const n=numeric(w?.TotalAssociations?._value);if(n!==null&&Number.isInteger(n)&&n>=0){known++;count+=n;}}
- return {rx:rx===null?legacy.rx??null:String(round(rx)),tx:tx===null?null:String(round(tx)),temperature:temp===null?legacy.temperature??null:String(round(temp)),clients:known?String(count):legacy.clients??null,raw,estimated:rx!==null||tx!==null||temp!==null,opticalSource:o,clientSource:known?'cached-wlan-total':'legacy-cache'};
+ const xsfgTemp=numeric(legacy.temperature);
+ const legacyTemp=xsfg?(xsfgTemp!==null&&xsfgTemp!==0&&xsfgTemp>=-40&&xsfgTemp<=125?legacy.temperature:null):legacy.temperature??null;
+ return {rx:xsfg?cachedXsfgRx(d,legacy.rx,legacy.rxPath):rx===null?legacy.rx??null:String(round(rx)),tx:tx===null?null:String(round(tx)),temperature:temp===null?legacyTemp:String(round(temp)),clients:known?String(count):legacy.clients??null,raw,estimated:rx!==null||tx!==null||temp!==null,opticalSource:o,clientSource:known?'cached-wlan-total':'legacy-cache'};
 }
 function groups(d){
  const p=profile(d);if(!p)return [];

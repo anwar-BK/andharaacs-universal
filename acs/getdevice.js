@@ -130,7 +130,7 @@ router.get('/', async (req, res) => {
           const wanDisplay = wan.map(x => x.type + (x.ip ? ': ' + x.ip : '')).join(' | ');
           const wanLabel = [wanDisplay, pppsecret ? 'PPPoE user: ' + pppsecret : ''].filter(Boolean).join(' | ') || 'N/A';
           const wanbridge = cached.bridge;
-          const metrics=cachedMetrics(item,{rx:getNestedValue(item,vpRxPower),temperature:getNestedValue(item,vpTemperature),clients:getNestedValue(item,vpActiveDevices)});
+          const metrics=cachedMetrics(item,{rxPath:vpRxPower,rx:getNestedValue(item,vpRxPower),temperature:getNestedValue(item,vpTemperature),clients:getNestedValue(item,vpActiveDevices)});
           const rxpower=metrics.rx, gettemp=metrics.temperature, activedevices=metrics.clients;
 
           const deviceId = item._id || null;

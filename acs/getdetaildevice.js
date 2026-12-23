@@ -233,7 +233,7 @@ async function getDetailDevice(deviceId) {
     // Extract Virtual Parameters using dynamic paths from settings
     const cached=cachedWan(item,getVPValue(vpPppoeUsername),getVPValue(vpWanBridge));
     const pppoeUsernameValue=cached.ppp, wanBridgeValue=cached.bridge;
-    const metrics=cachedMetrics(item,{rx:getVPValue(vpRxPower),temperature:getVPValue(vpTemperature),clients:getVPValue(vpActiveDevices)});
+    const metrics=cachedMetrics(item,{rxPath:vpRxPower,rx:getVPValue(vpRxPower),temperature:getVPValue(vpTemperature),clients:getVPValue(vpActiveDevices)});
     const rxpowerValue=metrics.rx, temperatureValue=metrics.temperature, activedevicesValue=metrics.clients;
     const superAdminValue = getVPValue(vpSuperAdmin);
     const superPasswordValue = getVPValue(vpSuperPassword);

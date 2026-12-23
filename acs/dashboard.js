@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fetch from 'node-fetch';
 import { getRxPowerDistribution } from './dashboard-rxpower.js';
+import {cachedXsfgRx,XSFG_RX_PATH} from './zak-v542-monitor.mjs';
 
 
 
@@ -397,7 +398,7 @@ router.get('/rxpower', async (req, res) => {
     });
     
     const allDevicesResponse = await fetchFromGenieAcs('/devices', {
-      projection: `_id,_deviceId._SerialNumber,_deviceId._ProductClass,${vpRxPower}`
+      projection: `_id,_deviceId._SerialNumber,_deviceId._ProductClass,${vpRxPower},${XSFG_RX_PATH}`
     });
     
     // Process devices to extract RX power values
@@ -423,7 +424,7 @@ router.get('/rxpower', async (req, res) => {
         _id: device._id,
         SerialNumber: device._deviceId?._SerialNumber || 'Unknown',
         productclass: device._deviceId?._ProductClass || 'Unknown',
-        rxpower: rxpower
+        rxpower: cachedXsfgRx(device,rxpower,vpRxPower)
       };
     });
     
@@ -481,7 +482,7 @@ router.get('/', async (req, res) => {
       
       // Setup all requests we need to make
       const devicesFetch = fetchFromGenieAcs('/devices', {
-        projection: `_id,_deviceId._ProductClass,_deviceId._SerialNumber,_lastInform,${vpRxPower}`
+        projection: `_id,_deviceId._ProductClass,_deviceId._SerialNumber,_lastInform,${vpRxPower},${XSFG_RX_PATH}`
       });
       
       const faultsFetch = fetchFromGenieAcs('/faults', {});
@@ -604,7 +605,7 @@ router.get('/', async (req, res) => {
           _id: device._id,
           SerialNumber: device._deviceId?._SerialNumber || 'Unknown',
           productclass: device._deviceId?._ProductClass || 'Unknown',
-          rxpower: rxpower
+          rxpower: cachedXsfgRx(device,rxpower,vpRxPower)
         };
       });
       

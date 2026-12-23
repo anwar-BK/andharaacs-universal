@@ -8,15 +8,50 @@ AndharaACS adalah panel NOC untuk manajemen dan monitoring perangkat ONT melalui
 
 Gunakan server/VM Linux Debian, Ubuntu, atau Armbian 64-bit yang kompatibel, systemd, akses root dan internet.
 
+### Cara 1 — Instalasi melalui Git Clone (disarankan)
+
+Jika Git belum terpasang, jalankan:
+
+```bash
+sudo apt update
+sudo apt install -y git
+```
+
+Clone repository dan jalankan installer:
+
+```bash
+git clone https://github.com/anwar-BK/andharaacs-universal.git
+cd andharaacs-universal
+sudo bash install.sh
+```
+
+### Cara 2 — Instalasi melalui ZIP
+
 Download ZIP source melalui tombol **Code → Download ZIP**, ekstrak seluruh folder, masuk ke folder yang berisi `install.sh`, lalu jalankan:
 
 ```bash
 sudo bash install.sh
 ```
 
+### Pilihan mode instalasi
+
+Kedua cara di atas membuka menu yang sama:
+
 - **1. Full Installation**: installer memasang dependency, Node.js, GenieACS, MongoDB, dan panel otomatis. Profil dipilih menurut CPU/RAM.
 - **2. Panel Only**: installer hanya memasang dependency panel; GenieACS existing tidak diubah.
 - **0. Batal**.
+
+Jika ingin melewati menu, pilih mode langsung dari folder repository:
+
+```bash
+# Full Installation, profil RAM dipilih otomatis
+sudo bash install.sh --mode full
+
+# Panel Only, gunakan GenieACS yang sudah ada
+sudo bash install.sh --mode panel-only
+```
+
+Jalankan hanya salah satu mode. Installer ini untuk instalasi baru, bukan updater instalasi lama.
 
 Setelah instalasi berhasil, buka `http://IP_SERVER:2997/setup`, masukkan kode setup, dan konfigurasi akun admin serta NBI. Akses panel dibatasi ke LAN IPv4 yang diizinkan. Jangan expose panel HTTP, NBI, FS, MongoDB atau CWMP ke internet tanpa proteksi yang sesuai.
 

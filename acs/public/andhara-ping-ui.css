@@ -1,0 +1,9 @@
+andhara-ping{display:inline-flex;align-items:center;vertical-align:middle;font-size:.75rem;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
+andhara-ping .ap-value{padding:.23rem .48rem;border-radius:999px;background:#e2e8f0;color:#475569;font-weight:600}
+andhara-ping[data-level=good] .ap-value{background:#d1fae5;color:#065f46}
+andhara-ping[data-level=medium] .ap-value{background:#fef3c7;color:#92400e}
+andhara-ping[data-level=high] .ap-value,andhara-ping[data-state=timeout] .ap-value,andhara-ping[data-state=unreachable] .ap-value{background:#fee2e2;color:#991b1b}
+andhara-ping[data-detail]{flex-wrap:wrap;gap:.45rem .75rem;margin:.25rem 0;max-width:100%;white-space:normal}
+andhara-ping[data-detail] .ap-label{font-size:.83rem;font-weight:600;color:inherit}
+andhara-ping[data-detail] .ap-value{font-size:1rem;padding:.35rem .65rem}
+andhara-ping .ap-meta{opacity:.75;font-size:.72rem}

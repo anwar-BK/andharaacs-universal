@@ -15,7 +15,7 @@ RUN addgroup -g 1001 -S nodejs && \
 
 # Install runtime dependencies only
 RUN apk add --no-cache \
-    dumb-init \
+    dumb-init iputils \
     && rm -rf /var/cache/apk/*
 
 # Copy package.json files

@@ -132,3 +132,9 @@ bash verify.sh
 Source panel memiliki 157 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
 
 Public preview ini bukan jaminan dukungan produksi. Ketentuan distribusi komersial belum ditetapkan; dependency pihak ketiga tetap mengikuti lisensi masing-masing. Tidak terdapat database pelanggan, private key, kredensial gateway, atau state lisensi produksi dalam paket.
+
+### Ping ONT realtime (R1)
+
+Kolom **Ping (ms)** di daftar perangkat dan indikator **Ping ACS → ONT** di detail ONT membaca ICMP asli dari server panel ke alamat manajemen IPv4 ONT. Daftar yang terlihat diperbarui sekitar 5 detik, detail sekitar 2 detik. Tidak menggunakan Summon atau membuat task TR-069. Timeout bukan bukti ONT offline.
+
+Set `ACS_PING_CIDRS` pada konfigurasi environment panel jika subnet manajemen ONT berbeda dari subnet yang sudah diizinkan ACS; alamat publik tidak otomatis dipantau. Lihat [catatan Ping R1](CHANGELOG-PING-R1.md) untuk batasan, keamanan dan pengujian.

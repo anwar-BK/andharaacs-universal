@@ -1,3 +1,5 @@
+import { mountPingUi } from './ping-ui-bridge.mjs';
+import { installOntPing } from './ont-ping.mjs';
 import {portalRoute,portalKeyFingerprint,portalKeyMatches,settingVisible} from './access-policy.mjs';
 import {parsePanelAccess,panelAccessGuard} from './panel-access.mjs';
 import {createPresetReview,installPresetReview} from './preset-review.mjs';
@@ -79,6 +81,7 @@ app.use(express.json({ limit: '50mb' }));
 
 // Serve static files in production (when public folder exists)
 const publicPath = path.join(__dirname, 'public');
+mountPingUi(app, publicPath);
 if (process.env.NODE_ENV === 'production') {
   app.use(express.static(publicPath));
 }
@@ -181,6 +184,8 @@ installPresetReview(app,authenticateToken,verifiedAdmin,presetReview);
 const safety = installSafety(app, authenticateToken, {licenseActive:()=>licenseStore.status().active,
   adminCheck:verifiedAdmin,configuredNbi:async()=>(await zakNameAll('SELECT value FROM settings WHERE key=?',['genieAcsUrl']))[0]?.value,
   presetApproval:async(presets,provisions)=>presetReview.approved(presets,provisions),autoCrDir:__dirname,autoCrDefault:process.env.ACS_AUTO_CR==='true'});
+
+installOntPing(app, authenticateToken, {getNbi:()=>engine().root, managementCidrs:()=>engine().ranges, extraLocal:()=>engine().cwmp?[new URL(engine().cwmp).hostname]:[], adminCheck:verifiedAdmin});
 
 // Register public routes (no authentication required)
 app.use('/api/public', publicRouter);

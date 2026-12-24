@@ -145,7 +145,7 @@ if [[ $CORE_MODE == full ]]; then
  fi
 else early_ports; fi
 say 'Memeriksa dependency dasar. Tidak menjalankan apt upgrade atau menghapus paket.'
-mapfile -t missing < <(missing_packages ca-certificates curl xz-utils tar coreutils util-linux iproute2 procps passwd libc-bin build-essential python3 unzip)
+mapfile -t missing < <(missing_packages ca-certificates curl xz-utils tar coreutils util-linux iproute2 iputils-ping procps passwd libc-bin build-essential python3 unzip)
 if ((${#missing[@]})); then
  export DEBIAN_FRONTEND=noninteractive
  apt-get update

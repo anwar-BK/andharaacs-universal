@@ -1,3 +1,4 @@
+import {portalRoute,portalKeyFingerprint,portalKeyMatches,settingVisible} from './access-policy.mjs';
 import {parsePanelAccess,panelAccessGuard} from './panel-access.mjs';
 import {createPresetReview,installPresetReview} from './preset-review.mjs';
 import {licenseGate} from './license.mjs';
@@ -143,7 +144,7 @@ function authenticateToken(req, res, next) {
   }
 
   // Verify JWT token
-  jwt.verify(token, JWT_SECRET, (err, user) => {
+  jwt.verify(token, JWT_SECRET, async (err, user) => {
     if (err) {
       // Handle different JWT errors
       if (err.name === 'TokenExpiredError') {
@@ -161,6 +162,11 @@ function authenticateToken(req, res, next) {
 
     // A refresh token is never an access token. Portal token compatibility remains separate.
     if (user?.tokenType) return res.status(403).json({message:'Invalid access token type'});
+    if(user?.portal===true){
+      if(!portalRoute(req.originalUrl))return res.status(403).json({message:'Token portal hanya untuk API portal.'});
+      try{const rows=await zakNameAll('SELECT value FROM settings WHERE key=?',['portalApiKey']);if(!portalKeyMatches(user.keyFingerprint,rows[0]?.value))return res.status(401).json({message:'Token portal kedaluwarsa atau key berubah; validasi ulang.'});}
+      catch{return res.status(503).json({message:'Validasi portal tidak tersedia.'});}
+    }else if(!Number.isInteger(user?.userId)){return res.status(403).json({message:'Invalid user token'});}
     // Add user data to request
     req.user = user;
     next();
@@ -172,9 +178,9 @@ app.use(licenseGate(licenseStore));
 const presetReview=createPresetReview(__dirname,engine());
 const verifiedAdmin=async id=>(await zakNameAll('SELECT role FROM users WHERE id=?',[id]))[0]?.role==='admin';
 installPresetReview(app,authenticateToken,verifiedAdmin,presetReview);
-installSafety(app, authenticateToken, {licenseActive:()=>licenseStore.status().active,
+const safety = installSafety(app, authenticateToken, {licenseActive:()=>licenseStore.status().active,
   adminCheck:verifiedAdmin,configuredNbi:async()=>(await zakNameAll('SELECT value FROM settings WHERE key=?',['genieAcsUrl']))[0]?.value,
-  presetApproval:async(presets,provisions)=>presetReview.approved(presets,provisions)});
+  presetApproval:async(presets,provisions)=>presetReview.approved(presets,provisions),autoCrDir:__dirname,autoCrDefault:process.env.ACS_AUTO_CR==='true'});
 
 // Register public routes (no authentication required)
 app.use('/api/public', publicRouter);
@@ -198,7 +204,7 @@ app.use('/api/delete-wan', authenticateToken, deleteWanRouter);
 app.use('/api/devices', authenticateToken, tagManagementRouter);
 
 // Register portal endpoints
-app.use('/api/portal', authenticateToken, portalRouter);
+app.use('/api/portal', authenticateToken, (req,res,next)=>{res.set('Cache-Control','no-store, private');next();}, portalRouter);
 // Docker Hub helpers (public)
 app.use('/api/docker', dockerRouter);
 
@@ -252,7 +258,7 @@ app.use('/api/map-settings', authenticateToken, mapSettingsRouter);
 app.use('/api/mapping-data', authenticateToken, mappingDataRouter);
 
 // Get detail device route
-app.get('/api/getdetaildevice/:deviceId', authenticateToken, async (req, res) => {
+app.get('/api/getdetaildevice/:deviceId', authenticateToken, zakNameAdmin, async (req, res) => {
   try {
     // Express auto-decodes URL params
     // Use decoded device ID directly (same approach as summon-device)
@@ -335,7 +341,7 @@ const zakNameSQL = (sql, params = []) => new Promise((resolve, reject) => db.run
 const zakNameAll = (sql, params = []) => new Promise((resolve, reject) => db.all(sql, params, (err, rows) => err ? reject(err) : resolve(rows)));
 async function zakNameAdmin(req,res,next) {
   res.set('Cache-Control','no-store, private, max-age=0');
-  if(req.user?.role !== 'admin' || req.user?.tokenType || !Number.isInteger(req.user?.userId)) return res.status(403).json({error:'Admin required'});
+  if(req.user?.role !== 'admin' || req.user?.portal || req.user?.tokenType || !Number.isInteger(req.user?.userId)) return res.status(403).json({error:'Admin required'});
   try {
     const users = await zakNameAll('SELECT role FROM users WHERE id=?',[req.user.userId]);
     if(users[0]?.role !== 'admin') return res.status(403).json({error:'Admin required'});
@@ -652,7 +658,9 @@ app.post('/api/auth/change-password', authenticateToken, (req, res) => {
 });
 
 // Settings endpoints
-app.get('/api/settings', authenticateToken, (req, res) => {
+app.get('/api/settings', authenticateToken, async (req, res) => {
+  res.set('Cache-Control','no-store, private');
+  const admin=req.user?.role==='admin'&&await verifiedAdmin(req.user.userId).catch(()=>false);
   db.all('SELECT key, value FROM settings', [], (err, settings) => {
     if (err) {
       console.error('Error getting settings', err);
@@ -661,9 +669,9 @@ app.get('/api/settings', authenticateToken, (req, res) => {
 
     // Convert to object format
     const settingsObj = settings.reduce((acc, setting) => {
-      acc[setting.key] = setting.value;
+      if(settingVisible(setting.key,admin))acc[setting.key] = setting.value;
       return acc;
-    }, {});
+    }, Object.create(null));
 
     // Add environment variables that should be exposed to frontend
     settingsObj.add_wan = process.env.add_wan || 'no';
@@ -682,8 +690,11 @@ app.post('/api/settings/test-genieacs', authenticateToken, zakNameAdmin, async(r
  catch{return res.status(502).json({success:false,message:'NBI tidak tersedia atau format respons tidak valid.'});}
 });
 
-app.get('/api/settings/:key', authenticateToken, (req, res) => {
+app.get('/api/settings/:key', authenticateToken, async (req, res) => {
+  res.set('Cache-Control','no-store, private');
   const { key } = req.params;
+  const admin=req.user?.role==='admin'&&await verifiedAdmin(req.user.userId).catch(()=>false);
+  if(!settingVisible(key,admin))return res.status(403).json({message:'Admin required'});
 
   db.get('SELECT value FROM settings WHERE key = ?', [key], (err, setting) => {
     if (err) {
@@ -753,7 +764,8 @@ app.put('/api/settings/:key', authenticateToken, zakNameAdmin, (req, res) => {
 app.post('/api/auth/validate-api-key', (req, res) => {
   const { apiKey } = req.body;
 
-  if (!apiKey) {
+  const keyFingerprint=portalKeyFingerprint(apiKey);
+  if (!keyFingerprint) {
     return res.status(400).json({ message: 'API key is required' });
   }
 
@@ -772,7 +784,7 @@ app.post('/api/auth/validate-api-key', (req, res) => {
     const token = jwt.sign(
       {
         portal: true,
-        apiKey: apiKey
+        keyFingerprint
       },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
@@ -788,7 +800,7 @@ app.post('/api/auth/validate-api-key', (req, res) => {
 // Telegram Bot API endpoints
 
 // Get bot settings
-app.get('/api/telegram-bot/settings', authenticateToken, (req, res) => {
+app.get('/api/telegram-bot/settings', authenticateToken, zakNameAdmin, (req, res) => {
   db.all('SELECT key, value FROM settings WHERE key IN (?, ?, ?)',
     ['telegramBotToken', 'telegramChatIds', 'telegramBotEnabled'],
     (err, rows) => {
@@ -992,4 +1004,5 @@ app.listen(PORT, panelAccess.host, async () => {
   // V5.3.1: bot disabled to prevent background task creation.
   console.log('ZAKANDHRA V5.3.1: Telegram ACS bot locked');
   licenseStore.startSync();
+  void safety.autoCr?.tick();
 });

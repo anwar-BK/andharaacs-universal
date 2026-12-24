@@ -22,3 +22,7 @@ license-v2-state/
 
 device-management-review.json
 device-management-review.json.tmp-*
+
+# AutoCR local state; never distribute customer IDs or task fingerprints.
+auto-cr-state.json
+auto-cr-state.json.tmp-*

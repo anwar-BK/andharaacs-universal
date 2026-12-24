@@ -39,8 +39,8 @@ sudo bash install.sh
 
 Kedua cara di atas membuka menu yang sama:
 
-- **1. Full Installation**: installer memasang dependency, Node.js, GenieACS, MongoDB, dan panel otomatis. Profil dipilih menurut CPU/RAM.
-- **2. Panel Only**: installer hanya memasang dependency panel; GenieACS existing tidak diubah.
+- **1. Full Installation**: installer memasang dependency, Node.js, GenieACS, MongoDB, dan panel otomatis. Profil dipilih menurut CPU/RAM. AutoCR diaktifkan untuk ONT baru setelah baseline dan lisensi aktif.
+- **2. Panel Only**: installer hanya memasang dependency panel; GenieACS existing tidak diubah saat setup. AutoCR nonaktif sampai admin mengizinkan secara eksplisit.
 - **0. Batal**.
 
 Jika ingin melewati menu, pilih mode langsung dari folder repository:
@@ -56,6 +56,17 @@ sudo bash install.sh --mode panel-only
 Jalankan hanya salah satu mode. Installer ini untuk instalasi baru, bukan updater instalasi lama.
 
 Setelah instalasi berhasil, buka `http://IP_SERVER:2997/setup`, masukkan kode setup, dan konfigurasi akun admin serta NBI. Akses panel dibatasi ke LAN IPv4 yang diizinkan. Jangan expose panel HTTP, NBI, FS, MongoDB atau CWMP ke internet tanpa proteksi yang sesuai.
+
+## AutoCR — onboarding ONT baru (RC11 + AutoCR R1)
+
+- Pada **Full Installation**, AutoCR terpasang bersama panel dan mulai mendeteksi perangkat baru setelah setup. Baseline mencakup semua ID ONT yang sudah terdaftar sebelum aktivasi. Pengiriman task hanya berlangsung dengan lisensi aktif.
+- Pada **Panel Only**, buka halaman **Pemeriksaan preset** (`/device-review.html`) pada alamat panel, tinjau preset/provision bila ada, lalu aktifkan AutoCR sebagai admin. Jangan mengaktifkan dua pengelola kredensial pada engine yang sama.
+- AutoCR memakai NBI yang sudah dikunci oleh setup. Setiap 60 detik, maksimal satu task baru dalam antrean global terbatas; hanya dua parameter Connection Request standar pada root TR-098/TR-181 yang terbukti writable dapat diubah. Password dibuat dengan generator acak kriptografis. Tidak ada perubahan WAN, WiFi, akun ACS, interval Inform, reboot, atau provision existing.
+- Pemilik task diperiksa dari ID dan fingerprint payload; task AutoCR untuk ONT lain tidak lagi otomatis memblokir Summon. Pengiriman yang hasilnya tidak pasti tidak diulang secara buta. Status ONT baru tersedia pada halaman pemeriksaan preset.
+- Untuk Summon yang langsung siap, pilih **Aktifkan Summon manual** pada wizard dan isi subnet manajemen ONT yang benar. Uji otomatis hanya dilakukan untuk URL Connection Request literal yang lolos pengaman subnet dan Inform terbaru. HTTP 202 adalah antrean/belum terverifikasi, bukan keberhasilan.
+- Pengelola panel berhenti apabila timer standalone AutoCR V1 terdeteksi atau preset/provision lain merujuk kredensial Connection Request. Jangan menghapus timer produksi hanya untuk mencoba preview ini. Penggantian timer perlu memastikan tidak ada task kredensial yang masih menunggu.
+
+Dokumentasi perubahan dan batasan: [CHANGELOG-AUTOCR-R1.md](CHANGELOG-AUTOCR-R1.md).
 
 ## Target spesifikasi
 
@@ -118,6 +129,6 @@ Pilihan PPPoE, IP Static, DHCP, Bridge serta VLAN dan port binding pada perangka
 bash verify.sh
 ```
 
-Source panel memiliki 140 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
+Source panel memiliki 157 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
 
 Public preview ini bukan jaminan dukungan produksi. Ketentuan distribusi komersial belum ditetapkan; dependency pihak ketiga tetap mengikuti lisensi masing-masing. Tidak terdapat database pelanggan, private key, kredensial gateway, atau state lisensi produksi dalam paket.

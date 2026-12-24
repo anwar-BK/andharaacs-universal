@@ -135,12 +135,13 @@ export function startAuto({tryLock,unlock,request=globalThis.fetch,now=Date.now,
  const retry=new Map(), served=new Map();let inflight=null,lastResult=null,paused=false,status='starting',submitted=0;
  async function api(path,opts={}){const r=await request(nbiRoot()+path,{...opts,redirect:'error',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
  async function tick(){
-  if(!enabled()){status='disabled';return;}if(paused||!tryLock())return;
+  if(!enabled()){status='disabled';return;}if(!tryLock())return;
   try{
    if(!await cwmp()){status='cwmp-off';return;}
    const [presets,tasks,faults]=await Promise.all(['/presets','/tasks','/faults'].map(x=>api(x)));
    if(![presets,tasks,faults].every(Array.isArray))throw Error('invalid NBI');
    if(!reviewedAuth(presets,presets.length?await api('/provisions'):[])||faults.length){status='paused-preset-or-fault';paused=true;console.warn('[V543] Auto paused: preset/fault');return;}
+   paused=false;
    const at=now();
    const pending=tasks.filter(t=>!Number.isFinite(Date.parse(t.expiry))||Date.parse(t.expiry)>at);
    if(pending.length){status='waiting-task';return;}

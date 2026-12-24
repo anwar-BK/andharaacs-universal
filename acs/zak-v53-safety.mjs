@@ -1,4 +1,5 @@
 import {installDetailManagement} from './andhara-detail-management.mjs';
+import {createAutoCr} from './auto-cr.mjs';
 // V5.3.1 - cached panel; manual pilot is disabled unless explicitly configured.
 import {startAuto,isAutoPath,reviewedAuth} from './zak-v542-monitor.mjs';
 const LOCKED = 'Safe Monitoring: data tersimpan saja; tidak ada Task dikirim ke ONT.';
@@ -163,7 +164,7 @@ function directReason(statusText) {
  if(/unrecognized auth method|error parsing www-authenticate/i.test(s))return 'Metode autentikasi ONT tidak didukung';
  return 'GenieACS belum mengonfirmasi pembacaan langsung';
 }
-export function makeManual({request=globalThis.fetch,now=Date.now,presetApproval=async()=>false}={}) {
+export function makeManual({request=globalThis.fetch,now=Date.now,presetApproval=async()=>false,ownsAutoCrTask=()=>false}={}) {
  let busy=false;
  const result=(status,message,extra={})=>({status,body:{success:status===200,message,alerts:[{type:status===200?'success':'warning',message}],...extra}});
  const read=async path=>{const r=await request(nbiRoot()+path,{redirect:'error',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('NBI HTTP '+r.status);return r.json();};
@@ -177,9 +178,10 @@ export function makeManual({request=globalThis.fetch,now=Date.now,presetApproval
    const [presets,tasks]=await Promise.all(['/presets','/tasks'].map(read));
    if(!Array.isArray(presets)||!Array.isArray(tasks))throw Error('Invalid NBI');
    const provisions=presets.length?await read('/provisions'):[];if(!reviewedAuth(presets,provisions)&&!await presetApproval(presets,provisions))return result(409,'Preset belum disetujui; Summon ditahan.');
-   if(tasks.some(t=>t.name!=='getParameterValues'||!Array.isArray(t.parameterNames)||!t.parameterNames.length||t.parameterNames.length>48||t.parameterNames.some(p=>!isManualPath(p)&&!isAutoPath(p)&&!isDetailPath(p))||typeof t.device!=='string'))return result(409,'Ada Task di luar pembacaan aman; audit dahulu.');
+   if(tasks.some(t=>!ownsAutoCrTask(t)&&(t.name!=='getParameterValues'||!Array.isArray(t.parameterNames)||!t.parameterNames.length||t.parameterNames.length>48||t.parameterNames.some(p=>!isManualPath(p)&&!isAutoPath(p)&&!isDetailPath(p))||typeof t.device!=='string')))return result(409,'Ada Task di luar pembacaan aman; audit dahulu.');
    const pending=tasks.filter(t=>!Number.isFinite(Date.parse(t.expiry))||Date.parse(t.expiry)>now());
    const existing=pending.filter(t=>t.device===id);
+   if(existing.some(ownsAutoCrTask))return result(409,'AutoCR sedang menyinkronkan kredensial ONT ini. Tunggu Inform berikutnya; tidak membuat Task duplikat.');
    if(!existing.length&&pending.length>=3)return result(409,'Antrean penuh (3 Task).');
    const q=new URLSearchParams({query:JSON.stringify({_id:id}),projection:['_id','_lastInform','InternetGatewayDevice.WANDevice','InternetGatewayDevice.LANDevice','InternetGatewayDevice.X_ZTE-COM_PortBinding','InternetGatewayDevice.DeviceInfo','InternetGatewayDevice.ManagementServer.ConnectionRequestURL','Device.DeviceInfo','Device.WiFi','Device.ManagementServer.ConnectionRequestURL'].join(',')});
    const ds=await read('/devices?'+q);
@@ -270,16 +272,22 @@ export async function queueSnapshot(request=globalThis.fetch, now=Date.now) {
   return {at,active,limit:3,expired:rows.length-active,tasks:rows};
 }
 
-export function installSafety(app,authenticateToken,{licenseActive=()=>false,adminCheck=async()=>false,configuredNbi=async()=>engine().devices,presetApproval=async()=>false}={}) {
+export function installSafety(app,authenticateToken,{licenseActive=()=>false,adminCheck=async()=>false,configuredNbi=async()=>engine().devices,presetApproval=async()=>false,autoCrDir=null,autoCrDefault=false}={}) {
   // This release hard-locks pilot mode. A later reviewed change is required to enable it.
   const pilot=makePilot({pilotId:''});
-  const manual=makeManual({presetApproval});
   let sharedBusy=false;
   const tryLock=()=>{if(sharedBusy)return false;sharedBusy=true;return true;};
   const unlock=()=>{sharedBusy=false;};
   const auto=startAuto({tryLock,unlock,enabled:()=>engine().auto&&licenseActive()});
+  const autoCr=autoCrDir?createAutoCr({dir:autoCrDir,cfg:engine(),defaultEnabled:autoCrDefault,licenseActive,presetApproval,tryLock,unlock}):null;
+  const manual=makeManual({presetApproval,ownsAutoCrTask:t=>autoCr?.ownsTask(t)===true});
+  const verified=async req=>req.user?.role==='admin'&&!req.user?.portal&&!req.user?.tokenType&&Number.isInteger(req.user?.userId)&&await adminCheck(req.user.userId).catch(()=>false);
+  if(autoCr){
+    app.get('/api/autocr/status',authenticateToken,async(req,res)=>{res.set('Cache-Control','no-store, private');if(!await verified(req))return res.status(403).json({message:'Admin required'});return res.json(autoCr.status());});
+    app.put('/api/autocr/status',authenticateToken,async(req,res)=>{res.set('Cache-Control','no-store, private');if(!await verified(req))return res.status(403).json({message:'Admin required'});if(!req.is('application/json')||typeof req.body?.enabled!=='boolean'||Object.keys(req.body).sort().join(',')!=='acknowledge,enabled'||(req.body.enabled&&req.body.acknowledge!==true))return res.status(400).json({message:'Konfirmasi aktivasi diperlukan.'});try{return res.json(await autoCr.setEnabled(req.body.enabled));}catch(e){return res.status(409).json({message: 'Status AutoCR tidak dapat diubah. Periksa timer standalone, baseline NBI, atau task yang sedang berjalan.'});}});
+  }
   app.post('/api/summon-device',authenticateToken,async(req,res)=>{
-    if(req.user?.role!=='admin'||req.user?.tokenType||!Number.isInteger(req.user?.userId)) return res.status(403).json({success:false,message:'Admin required'});
+    if(!await verified(req)) return res.status(403).json({success:false,message:'Admin required'});
     if(!req.is('application/json')) return res.status(415).json({success:false,message:'JSON required'});
     if(!tryLock())return res.json({success:false,message:"Antrean sedang diperiksa; coba kembali.",alerts:[{type:"warning",message:"Antrean sedang diperiksa; coba kembali."}]});
     let r;try{r=await manual(req.body?.device_id);}finally{unlock();}
@@ -287,7 +295,7 @@ export function installSafety(app,authenticateToken,{licenseActive=()=>false,adm
     res.status([409,429].includes(r.status)?200:r.status).json(r.body);
   });
   app.post('/api/summon-detaildevice/:deviceId',authenticateToken,async(req,res)=>{
-    if(req.user?.role!=='admin'||req.user?.tokenType||!Number.isInteger(req.user?.userId))return res.status(403).json({success:false,message:'Admin required'});
+    if(!await verified(req))return res.status(403).json({success:false,message:'Admin required'});
     if(!req.is('application/json'))return res.status(415).json({success:false,message:'JSON required'});
     const groups=req.body?.parameters;
     if(!Array.isArray(groups)||!groups.length||groups.some(x=>!['wifi','wan','virtual','system','hosts','credentials'].includes(x)))return res.status(400).json({success:false,message:'Kategori refresh tidak valid.'});
@@ -299,17 +307,18 @@ export function installSafety(app,authenticateToken,{licenseActive=()=>false,adm
   });
   app.get('/api/zak-safety/queue',authenticateToken,async(req,res)=>{
     res.set('Cache-Control','no-store');
-    if(req.user?.role!=='admin'||req.user?.tokenType||!Number.isInteger(req.user?.userId)) return res.status(403).json({message:'Admin required'});
-    try {return res.json({...await queueSnapshot(),automatic:auto.status()});}
+    if(!await verified(req)) return res.status(403).json({message:'Admin required'});
+    try {return res.json({...await queueSnapshot(),automatic:auto.status(),autoCR:autoCr?.status()??null});}
     catch {return res.status(503).json({message:'Antrean tidak dapat dibaca. Coba lagi.'});}
   });
   installDetailManagement(app,authenticateToken,{tryLock,unlock,adminCheck,configuredNbi,presetApproval});
   app.use(guard);
   app.get('/api/zak-safety/status',authenticateToken,(req,res)=>res.json({...pilot.status(),version:"5.4.9",mode:"direct_manual_monitoring",manualRefresh:engine().manual,maxPendingTasks:3,queueObserver:true,automatic: auto.status()}));
   app.post('/api/zak-safety/pilot-refresh',authenticateToken,async(req,res)=>{
-    if(req.user?.role!=='admin'||req.user?.tokenType||!Number.isInteger(req.user?.userId)) return res.status(403).json({success:false,message:'Admin required'});
+    if(!await verified(req)) return res.status(403).json({success:false,message:'Admin required'});
     if(!req.is('application/json')) return res.status(415).json({success:false,message:'JSON required'});
     const result=await pilot.queue(req.body?.deviceId);
     res.status(result.status).json(result.body);
   });
+  return {autoCr};
 }

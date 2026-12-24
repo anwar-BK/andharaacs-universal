@@ -33,3 +33,10 @@ test('RC3 setup uses real read-only HTTP probe against simulated NBI',async t=>{
  const response=await f.post('test',input);assert.equal(response.status,200);assert.equal((await response.json()).deviceSample,1);
  assert.deepEqual(requests,[['GET','/devices?limit=1&projection=_id']]);assert.equal(existsSync(join(f.root,'.env')),false);
 });
+
+test('Summon opt-in requires explicit management ranges and preserves existing default',()=>{
+ const selected=validateSetup({...local,manualRefresh:true,managementCidrs:'10.0.20.0/24,192.168.93.0/24'});
+ assert.equal(selected.manual,true);assert.deepEqual([...selected.ranges],['10.0.20.0/24','192.168.93.0/24']);
+ for(const managementCidrs of ['','all','0.0.0.0/0','127.0.0.0/8','10.0.20.1/24'])assert.throws(()=>validateSetup({...local,manualRefresh:true,managementCidrs}));
+ assert.equal(validateSetup(local).manual,false);
+});

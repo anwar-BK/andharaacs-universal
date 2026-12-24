@@ -17,7 +17,7 @@ cleanup(){ local rc=$?; trap - EXIT; if [[ -n "$tmp" ]]; then rm -f -- "$tmp"; f
 trap cleanup EXIT
 if systemctl is-active --quiet "$SERVICE"; then active=1; systemctl stop "$SERVICE"; fi
 files=()
-for name in .env database.sqlite database.sqlite-wal database.sqlite-shm engine-settings.json installer-profile.json device-management-review.json license-installation.id license.token license-public.pem license-center-public.pem license-v2-state; do
+for name in .env database.sqlite database.sqlite-wal database.sqlite-shm engine-settings.json auto-cr-state.json installer-profile.json device-management-review.json license-installation.id license.token license-public.pem license-center-public.pem license-v2-state; do
  if [[ -e "$ROOT/$name" ]]; then [[ ! -L "$ROOT/$name" ]] || { echo "State symlink terlarang: $name" >&2; exit 1; }; files+=("$name"); fi
 done
 ((${#files[@]})) || { echo 'Belum ada state untuk dicadangkan.'; exit 1; }

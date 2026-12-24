@@ -141,7 +141,7 @@ failed(){ local rc=$?; trap - EXIT; if ((rc)); then
 trap failed EXIT
 install -d -m 0700 "$APP"
 # Copy only source; never adopt state or credentials from extraction directory.
-tar -C "$SRC" --exclude='./node_modules' --exclude='./.git' --exclude='./.env*' --exclude='*.sqlite*' --exclude='*.db*' --exclude='*.log' --exclude='*.pem' --exclude='*.key' --exclude='./device-management-review.json' --exclude='./device-management-review.json.tmp-*' --exclude='./engine-settings.json' --exclude='./installer-profile.json' --exclude='./license-v2-state' --exclude='./license-installation.id' --exclude='./license.token' --exclude='./license-*.tmp-*' --exclude='./logs' --exclude='./uploads' --exclude='./backups' -cf - . | tar -C "$APP" --no-same-owner --no-same-permissions -xf -
+tar -C "$SRC" --exclude='./node_modules' --exclude='./.git' --exclude='./.env*' --exclude='*.sqlite*' --exclude='*.db*' --exclude='*.log' --exclude='*.pem' --exclude='*.key' --exclude='./device-management-review.json' --exclude='./device-management-review.json.tmp-*' --exclude='./auto-cr-state.json' --exclude='./auto-cr-state.json.tmp-*' --exclude='./engine-settings.json' --exclude='./installer-profile.json' --exclude='./license-v2-state' --exclude='./license-installation.id' --exclude='./license.token' --exclude='./license-*.tmp-*' --exclude='./logs' --exclude='./uploads' --exclude='./backups' -cf - . | tar -C "$APP" --no-same-owner --no-same-permissions -xf -
 # Source archive must not introduce symlinks (including out-of-tree state).
 [[ -z $(find "$APP" -type l -print -quit) ]] || die 'symlink source tidak diizinkan'
 useradd --system --user-group --no-create-home --home-dir "$APP" --shell /usr/sbin/nologin "$ACCOUNT"; account_created=1

@@ -9,7 +9,7 @@ const root=dirname(fileURLToPath(import.meta.url));process.chdir(root);
 const start=()=>import('./server.js');
 if(existsSync(join(root,'.env'))||process.env.ACS_NBI_URL){await start();}
 else{
- if(['JWT_SECRET','ACS_LAB_PASSWORD','ACS_ADMIN_PASSWORD_HASH','ACS_ENGINE_MODE','ACS_CWMP_URL','ACS_MANAGEMENT_CIDRS','ACS_MANUAL_REFRESH','ACS_AUTO_REFRESH'].some(k=>process.env[k]!==undefined))throw Error('Konfigurasi environment parsial. Gunakan konfigurasi lengkap atau environment bersih untuk setup.');
+ if(['JWT_SECRET','ACS_LAB_PASSWORD','ACS_ADMIN_PASSWORD_HASH','ACS_ENGINE_MODE','ACS_CWMP_URL','ACS_MANAGEMENT_CIDRS','ACS_MANUAL_REFRESH','ACS_AUTO_REFRESH','ACS_AUTO_CR'].some(k=>process.env[k]!==undefined))throw Error('Konfigurasi environment parsial. Gunakan konfigurasi lengkap atau environment bersih untuk setup.');
  const port=Number(process.env.PORT||1997);if(!Number.isInteger(port)||port<1||port>65535)throw Error('PORT tidak valid.');
  const access=parsePanelAccess(process.env);
  const {server,token}=createSetupServer({root,access,onComplete(s){s.close(()=>start().catch(e=>{console.error('Panel gagal dimulai setelah setup:',e.message);process.exitCode=1;}));s.closeIdleConnections();}});

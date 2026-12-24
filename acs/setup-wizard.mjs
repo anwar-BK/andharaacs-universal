@@ -6,18 +6,23 @@ import {join} from 'node:path';
 import {parseEngine,probeNbi} from './universal-engine.mjs';
 import {readProfile} from './installer/profile.mjs';
 import {parsePanelAccess,setupRequestAllowed} from './panel-access.mjs';
-const blockers=['.env','database.sqlite','database.sqlite-wal','database.sqlite-shm','database.sqlite-journal','engine-settings.json'];
+const blockers=['.env','database.sqlite','database.sqlite-wal','database.sqlite-shm','database.sqlite-journal','engine-settings.json','auto-cr-state.json'];
 export function assertFresh(root){for(const name of blockers){try{lstatSync(join(root,name));throw Error('Setup ditolak: '+name+' sudah ada. Gunakan konfigurasi lama atau direktori instalasi baru.');}catch(e){if(e.code!=='ENOENT')throw e;}}}
 export function validateSetup(input,{save=false,profile=null}={}){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Format setup tidak valid.');
  const expected=['mode','nbiUrl','cwmpUrl',...(save?['password','confirmPassword']:[])];
- if(Object.keys(input).sort().join()!==expected.sort().join())throw Error('Field setup tidak valid.');
+ const optional=['manualRefresh','managementCidrs'];
+ const provided=optional.some(k=>Object.hasOwn(input,k));
+ if(Object.keys(input).sort().join()!==[...expected,...(provided?optional:[])].sort().join())throw Error('Field setup tidak valid.');
+ if(provided&&(typeof input.manualRefresh!=='boolean'||typeof input.managementCidrs!=='string'||input.managementCidrs.length>2048))throw Error('Pengaturan Summon tidak valid.');
+ const manual=input.manualRefresh===true,ranges=(input.managementCidrs||'').split(',').map(x=>x.trim()).filter(Boolean);
+ if(manual&&(!ranges.length||ranges.some(x=>['all','0.0.0.0/0','::/0'].includes(x))))throw Error('Summon perlu subnet manajemen IPv4 eksplisit (contoh: 10.0.20.0/24).');
  if(input.mode==='managed-local'&&profile?.mode!=='managed-local')throw Error('Engine bawaan belum disiapkan. Jalankan installer RC4 mode full.');
  if(profile?.mode==='managed-local'&&input.mode!=='managed-local')throw Error('Instalasi ini khusus engine bawaan. Gunakan instalasi terpisah untuk engine lain.');
  if(!['existing-local','external','managed-local'].includes(input.mode))throw Error('Mode tidak valid.');
  for(const key of ['nbiUrl','cwmpUrl'])if(typeof input[key]!=='string'||input[key].length>2048)throw Error('URL tidak valid.');
  if(input.cwmpUrl&&new URL(input.cwmpUrl).pathname!=='/')throw Error('CWMP harus berupa origin.');
- const cfg=parseEngine({ACS_ENGINE_MODE:input.mode,ACS_NBI_URL:input.nbiUrl,ACS_CWMP_URL:input.cwmpUrl,ACS_MANAGEMENT_CIDRS:'all',ACS_MANUAL_REFRESH:'false',ACS_AUTO_REFRESH:'false'});
+ const cfg=parseEngine({ACS_ENGINE_MODE:input.mode,ACS_NBI_URL:input.nbiUrl,ACS_CWMP_URL:input.cwmpUrl,ACS_MANAGEMENT_CIDRS:ranges.join(',')||'all',ACS_MANUAL_REFRESH:String(manual),ACS_AUTO_REFRESH:'false'});
  if(input.mode==='managed-local'&&(cfg.root!==profile.nbiUrl||cfg.cwmp!==profile.cwmpUrl))throw Error('Alamat engine bawaan dikunci oleh installer.');
  const host=new URL(cfg.root).hostname;
  if(input.mode==='existing-local'&&!['127.0.0.1','localhost','[::1]'].includes(host))throw Error('Mode lokal harus menggunakan localhost, 127.0.0.1 atau ::1. Gunakan mode eksternal untuk alamat lain.');
@@ -28,7 +33,7 @@ export function validateSetup(input,{save=false,profile=null}={}){
 export function writeInitialConfig(root,cfg,hash){
  assertFresh(root);
  if(!/^\$2[aby]\$12\$[./A-Za-z0-9]{53}$/.test(hash))throw Error('Hash admin tidak valid.');
- const data=['NODE_ENV=production','JWT_SECRET='+randomBytes(48).toString('hex'),"ACS_ADMIN_PASSWORD_HASH='"+hash+"'",'ACS_ENGINE_MODE='+cfg.mode,'ACS_NBI_URL='+cfg.root,'ACS_CWMP_URL='+(cfg.cwmp||''),'ACS_MANAGEMENT_CIDRS=all','ACS_MANUAL_REFRESH=false','ACS_AUTO_REFRESH=false',''].join('\n');
+ const data=['NODE_ENV=production','JWT_SECRET='+randomBytes(48).toString('hex'),"ACS_ADMIN_PASSWORD_HASH='"+hash+"'",'ACS_ENGINE_MODE='+cfg.mode,'ACS_NBI_URL='+cfg.root,'ACS_CWMP_URL='+(cfg.cwmp||''),'ACS_MANAGEMENT_CIDRS='+cfg.ranges.join(','),'ACS_MANUAL_REFRESH='+String(cfg.manual),'ACS_AUTO_REFRESH=false','ACS_AUTO_CR='+String(cfg.mode==='managed-local'),''].join('\n');
  const tmp=join(root,'.env.setup-'+randomBytes(16).toString('hex'));let fd;
  try{fd=openSync(tmp,'wx',0o600);writeFileSync(fd,data);fsyncSync(fd);closeSync(fd);fd=undefined;assertFresh(root);linkSync(tmp,join(root,'.env'));}finally{if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp);}catch(e){if(e.code!=='ENOENT')throw e;}}
 }

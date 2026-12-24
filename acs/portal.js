@@ -1,4 +1,5 @@
 import express from 'express';
+import {portalQuery,portalMatch} from './access-policy.mjs';
 import sqlite3 from 'sqlite3';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -17,7 +18,8 @@ router.post('/validate-accesscode', async (req, res) => {
   try {
     const { accesscode } = req.body;
 
-    if (!accesscode) {
+    const authorization=portalQuery(accesscode);
+    if (!authorization) {
       return res.status(400).json({ error: 'Access code is required' });
     }
 
@@ -50,7 +52,7 @@ router.post('/validate-accesscode', async (req, res) => {
         const baseUrl = config.genieAcsUrl;
 
         // Query GenieACS for devices with the specific tag (basic info only)
-        const queryUrl = `${baseUrl}?query={"_tags": "portal:${accesscode}"}&projection=${encodeURIComponent([
+        const queryUrl = `${baseUrl}?query=${encodeURIComponent(JSON.stringify(authorization))}&projection=${encodeURIComponent([
           '_id',
           '_deviceId._ProductClass',
           '_deviceId._SerialNumber',
@@ -61,6 +63,7 @@ router.post('/validate-accesscode', async (req, res) => {
         try {
           const response = await fetch(queryUrl, {
             method: 'GET',
+            redirect:'error',signal:AbortSignal.timeout(8000),
             headers: {
               'Accept': 'application/json',
               'Accept-Encoding': 'gzip'
@@ -84,7 +87,7 @@ router.post('/validate-accesscode', async (req, res) => {
           }
 
           // Check if any device found with the tag
-          if (devices.length === 0) {
+          if (!portalMatch(devices,authorization)) {
             return res.status(404).json({
               error: 'Invalid access code',
               message: 'No device found with this access code'
@@ -92,7 +95,7 @@ router.post('/validate-accesscode', async (req, res) => {
           }
 
           // Return the first matching device (assuming one device per access code)
-          const device = devices[0];
+          const device = portalMatch(devices,authorization);
 
           // Return basic device info for validation
           const basicDevice = {
@@ -130,11 +133,12 @@ router.post('/validate-accesscode', async (req, res) => {
 // POST /api/portal/get-device-data - Get device data for portal (called after access code validation)
 router.post('/get-device-data', async (req, res) => {
   try {
-    const { deviceId } = req.body;
+    const { deviceId,accesscode } = req.body;
+    const authorization=typeof deviceId==='string'?portalQuery(accesscode,deviceId):null;
 
 
-    if (!deviceId) {
-      return res.status(400).json({ error: 'Device ID is required' });
+    if (!authorization) {
+      return res.status(400).json({ error: 'Device ID and access code are required' });
     }
 
     // Get settings from database
@@ -174,7 +178,7 @@ router.post('/get-device-data', async (req, res) => {
 
         // Query GenieACS for specific device by ID
         // ensure id is properly JSON-stringified to preserve characters like %
-        const queryUrl = `${baseUrl}?query=${encodeURIComponent(JSON.stringify({ _id: deviceId }))}&projection=${encodeURIComponent([
+        const queryUrl = `${baseUrl}?query=${encodeURIComponent(JSON.stringify(authorization))}&projection=${encodeURIComponent([
           '_id',
           '_deviceId._ProductClass',
           '_deviceId._SerialNumber',
@@ -223,6 +227,7 @@ router.post('/get-device-data', async (req, res) => {
         try {
           const response = await fetch(queryUrl, {
             method: 'GET',
+            redirect:'error',signal:AbortSignal.timeout(8000),
             headers: {
               'Accept': 'application/json',
               'Accept-Encoding': 'gzip'
@@ -238,7 +243,7 @@ router.post('/get-device-data', async (req, res) => {
 
           const devices = await response.json();
 
-          if (!Array.isArray(devices) || devices.length === 0) {
+          if (!portalMatch(devices,authorization)) {
             return res.status(404).json({
               error: 'Device not found',
               message: 'Device not found in GenieACS'
@@ -262,7 +267,7 @@ router.post('/get-device-data', async (req, res) => {
           };
 
           // Return the device data
-          const device = devices[0];
+          const device = portalMatch(devices,authorization);
 
           // Process device data similar to getdevice.js
           const processedDevice = {
@@ -331,10 +336,11 @@ router.post('/get-device-data', async (req, res) => {
 // POST /api/portal/detect-vendor - Detect vendor for a device
 router.post('/detect-vendor', async (req, res) => {
   try {
-    const { deviceId } = req.body;
+    const { deviceId,accesscode } = req.body;
+    const authorization=typeof deviceId==='string'?portalQuery(accesscode,deviceId):null;
 
-    if (!deviceId) {
-      return res.status(400).json({ error: 'Device ID is required' });
+    if (!authorization) {
+      return res.status(400).json({ error: 'Device ID and access code are required' });
     }
 
     // Get GenieACS URL from database
@@ -357,14 +363,15 @@ router.post('/detect-vendor', async (req, res) => {
       const baseUrl = row.value;
 
       // Query GenieACS for basic device info needed for vendor detection
-      const queryUrl = `${baseUrl}?query={"_id": "${deviceId}"}&projection=${encodeURIComponent([
-        '_deviceId._Manufacturer',
+      const queryUrl = `${baseUrl}?query=${encodeURIComponent(JSON.stringify(authorization))}&projection=${encodeURIComponent([
+        '_id','_tags','_deviceId._Manufacturer',
         '_deviceId._ProductClass'
       ].join(','))}`;
 
       try {
         const response = await fetch(queryUrl, {
           method: 'GET',
+            redirect:'error',signal:AbortSignal.timeout(8000),
           headers: {
             'Accept': 'application/json',
             'Accept-Encoding': 'gzip'
@@ -380,14 +387,14 @@ router.post('/detect-vendor', async (req, res) => {
 
         const devices = await response.json();
 
-        if (!Array.isArray(devices) || devices.length === 0) {
+        if (!portalMatch(devices,authorization)) {
           return res.status(404).json({
             error: 'Device not found',
             message: 'Device not found in GenieACS'
           });
         }
 
-        const device = devices[0];
+        const device = portalMatch(devices,authorization);
         const manufacturer = device._deviceId?._Manufacturer || '';
         const productClass = device._deviceId?._ProductClass || '';
 

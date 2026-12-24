@@ -1,3 +1,4 @@
+import { installNotificationRead } from './notification-read.mjs';
 import { mountPingUi } from './ping-ui-bridge.mjs';
 import { installOntPing } from './ont-ping.mjs';
 import {portalRoute,portalKeyFingerprint,portalKeyMatches,settingVisible} from './access-policy.mjs';
@@ -438,7 +439,7 @@ async function zakNocSnapshot(){
  return zakNocCache=zakNocBuild(raw,nodes,edges,names,threshold,Date.now(),healthy,mappingOK);
  })();try{return await zakNocPending}finally{zakNocPending=null}
 }
-app.get('/api/zak-noc-v5',authenticateToken,zakNameAdmin,async(req,res)=>{try{res.json(await zakNocSnapshot())}catch{res.status(503).json({error:'NOC data unavailable'})}});
+installNotificationRead(app,authenticateToken,zakNameAdmin,{db,snapshot:zakNocSnapshot});
 
 // Login route
 app.post('/api/auth/login', (req, res) => {

@@ -1,3 +1,4 @@
+import { patchNotificationBundle } from './notification-ui-bridge.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 const ASSET='index-BIwpXSQ6.js';
@@ -18,7 +19,8 @@ export function patchPingBundle(source) {
 }
 export function mountPingUi(app,dir){
   try{
-    const content=patchPingBundle(fs.readFileSync(path.join(dir,'assets',ASSET),'utf8'));
+    let content=patchPingBundle(fs.readFileSync(path.join(dir,'assets',ASSET),'utf8'));
+    try{content=patchNotificationBundle(content)}catch(err){console.warn('[andhara-notification] UI skipped:',err.message);}
     app.get('/assets/'+ASSET,(_req,res)=>res.type('application/javascript').set('Cache-Control','no-cache').send(content));
     return true;
   }catch(err){console.warn('[andhara-ping] UI skipped:',err.message);return false;}

@@ -150,3 +150,7 @@ Ganti subnet contoh dengan jaringan TR-069 milik operator. Opsi yang sama tersed
 **Upgrade terbatas untuk instalasi R4 yang sudah menggunakan Ping R1 FIX2:** [upgrade-andhara-ping-r1-fix3.sh](acs/tools/upgrade-andhara-ping-r1-fix3.sh). Updater memverifikasi source FIX2, menyiapkan backup, mendeteksi scope TR-069 privat, menguji UID/GID panel dan hanya me-restart panel; bukan installer Full atau migrasi instalasi versi lain. Jalankan dengan `--panel-url` yang merupakan origin HTTP panel aktif; tambahkan `--cidrs` bila subnet tidak dapat dideteksi. Jangan memakai installer baru untuk menimpa server existing.
 
 Lihat [catatan Ping R1](CHANGELOG-PING-R1.md) dan [hasil pengujian](TEST-RESULTS-PING-R1.txt). Installer universal yang diperbarui telah diuji dengan dry plan dan simulasi; pemasangan bersih fisik masih merupakan gate validasi LAB.
+
+### Notification R1 — status baca ONT baru
+
+Badge lonceng menghitung ONT baru yang belum dibaca, bukan seluruh pendaftaran hari ini. Buka lonceng untuk menandai otomatis, atau klik **Tandai semua dibaca**. Riwayat ONT dan statistik hari ini tetap utuh; status baca disimpan per admin di SQLite panel. Peringatan WAN aktif tetap tampil sampai masalahnya ditangani. Full dan Panel Only mencakup perbaikan ini; untuk R4 dengan Ping FIX3 gunakan updater di [acs/tools/upgrade-andhara-notifikasi-r1.sh](acs/tools/upgrade-andhara-notifikasi-r1.sh) (hanya restart panel, backup/rollback otomatis).

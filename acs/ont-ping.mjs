@@ -2,7 +2,6 @@
 import { execFile } from 'node:child_process';
 import { isIPv4 } from 'node:net';
 import { networkInterfaces } from 'node:os';
-import { cachedWan } from './zak-v54-wan.mjs';
 
 const DEFAULT_RANGES = ['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','100.64.0.0/10'];
 const PARAMS = ['InternetGatewayDevice','Device'];
@@ -38,31 +37,50 @@ export function managementIp(device) {
   }
   return ips.size===1?{ip:[...ips][0]}:{status:ips.size?'ambiguous':'no-ip'};
 }
-// Match the same verified Internet WAN classifier used by /api/getdevice.
-export function wanIps(device) {
-  return [...new Set(cachedWan(device).wan.filter(row=>row.verified===true&&row.type!=='Bridge'&&isIPv4(row.ip)&&row.ip!=='0.0.0.0').map(row=>row.ip))];
+// Explicit TR-069 service WAN only. Do not treat an Internet-only WAN as ACS management.
+const numericEntries=o=>Object.entries(o||{}).filter(([k,v])=>/^\d+$/.test(k)&&v&&typeof v==='object');
+const value=(o,k)=>o?.[k]?._value;
+export function tr069Ips(device) {
+  const ips=new Set();
+  for(const [,wd] of numericEntries(device?.InternetGatewayDevice?.WANDevice)){
+    for(const [,wc] of numericEntries(wd.WANConnectionDevice)){
+      for(const kind of ['WANIPConnection','WANPPPConnection']){
+        for(const [,conn] of numericEntries(wc[kind])){
+          const enabled=value(conn,'Enable');
+          if(enabled===false||enabled===0||/^(false|0)$/i.test(String(enabled)))continue;
+          if(/bridge/i.test(String(value(conn,'ConnectionType')||'')))continue;
+          const labels=Object.entries(conn).filter(([k])=>/(?:^|[_-])servicelist$/i.test(k)).map(([,v])=>String(v?._value||'').toUpperCase().replace(/TR[-_ ]?069/g,'TR069')).flatMap(v=>v.split(/[^A-Z0-9]+/));
+          if(!labels.includes('TR069'))continue;
+          const ip=String(value(conn,'ExternalIPAddress')||'').trim();
+          if(isIPv4(ip)&&ip!=='0.0.0.0')ips.add(ip);
+        }
+      }
+    }
+  }
+  return [...ips];
+}
+export function candidateTarget(device) {
+  const ips=tr069Ips(device),cr=managementIp(device);
+  if(ips.length===1)return {ip:ips[0],source:'tr069'};
+  if(ips.length>1){
+    if(cr.ip&&ips.includes(cr.ip))return {ip:cr.ip,source:'tr069'};
+    return {status:'ambiguous',source:'tr069'};
+  }
+  return {...cr,source:'management'};
 }
 export function selectTarget(device,ranges,local=[]) {
-  const wan=wanIps(device);
-  if(wan.length){
-    const allowed=wan.filter(ip=>permitted(ip,ranges,local));
-    if(allowed.length===1)return {ip:allowed[0],source:'wan'};
-    if(allowed.length>1)return {status:'ambiguous',source:'wan'};
-    return {status:'excluded',source:'wan',...(wan.length===1?{ip:wan[0]}:{})};
-  }
-  const management=managementIp(device);
-  if(management.ip&&!permitted(management.ip,ranges,local))return {...management,source:'management',status:'excluded'};
-  return {...management,source:'management'};
+  const target=candidateTarget(device);
+  if(target.ip&&!permitted(target.ip,ranges,local))return {...target,status:'excluded'};
+  return target;
 }
-// Build a duplicate-address map across all reported candidate addresses,
-// including those not selected on another device.
+// Addresses shared by multiple ONTs cannot establish a per-ONT measurement.
 export function inventoryTargets(rows,ranges,local=[]) {
   const next=new Map(),owners=new Map();
   for(const row of rows){
     const id=row?._id;
     if(typeof id!=='string'||!ID.test(id))continue;
-    const wan=wanIps(row),cr=managementIp(row);
-    for(const ip of new Set([...wan,...(cr.ip?[cr.ip]:[])])){
+    const ips=tr069Ips(row),cr=managementIp(row);
+    for(const ip of new Set([...ips,...(cr.ip?[cr.ip]:[])])){
       if(!owners.has(ip))owners.set(ip,new Set());
       owners.get(ip).add(id);
     }
@@ -70,6 +88,20 @@ export function inventoryTargets(rows,ranges,local=[]) {
   }
   for(const target of next.values())if(!target.status&&target.ip&&owners.get(target.ip)?.size>1)target.status='ambiguous';
   return next;
+}
+// Installer auto-scope: only private/CGNAT /24s corroborated by two unique
+// fresh registrations. Public IPs and ambiguous/single-address subnets need
+// an explicit administrator-provided scope.
+export function discoverManagementCidrs(rows,local=[],now=Date.now()) {
+  const candidates=inventoryTargets(rows,parseRanges(DEFAULT_RANGES),local), groups=new Map();
+  for(const t of candidates.values()){
+    if(t.status||!t.ip||!Number.isFinite(t.date)||now-t.date>600000||t.date>now+60000)continue;
+    const range=t.ip.split('.').slice(0,3).join('.')+'.0/24';
+    if(!permitted(t.ip,parseRanges([range]),local))continue;
+    if(!groups.has(range))groups.set(range,new Set());
+    groups.get(range).add(t.ip);
+  }
+  return [...groups].filter(([,ips])=>ips.size>=2).map(([cidr])=>cidr).sort();
 }
 export function parseProbe(error, stdout='', stderr='') {
   const out=String(stdout)+'\n'+String(stderr);
@@ -83,19 +115,60 @@ export function parseProbe(error, stdout='', stderr='') {
   if (error?.code===1||error?.killed||error?.signal==='SIGTERM') return {status:'timeout'};
   return {status:'unavailable'};
 }
-export function icmp(ip) {
-  if (!isIPv4(ip)) return Promise.resolve({status:'excluded'});
-  return new Promise(resolve=>execFile('ping',['-n','-c','1','-W','1','-w','2',ip],{timeout:2500,maxBuffer:8192,env:{...process.env,LC_ALL:'C'}},(err,out,stderr)=>resolve(parseProbe(err,out,stderr))));
+// Linux ICMP datagram socket does not need CAP_NET_RAW when the service GID
+// is in ping_group_range. Use it if iputils cannot execute under NNP.
+const DGRAM_PING = String.raw`
+import ipaddress,json,os,socket,struct,sys,time,errno
+try:
+ ip=str(ipaddress.IPv4Address(sys.argv[1]))
+ with socket.socket(socket.AF_INET,socket.SOCK_DGRAM,socket.IPPROTO_ICMP) as sock:
+  seq=int.from_bytes(os.urandom(2),"big")
+  token=os.urandom(12)
+  packet=struct.pack("!BBHHH",8,0,0,0,seq)+token
+  start=time.monotonic()
+  sock.settimeout(1.0)
+  sock.sendto(packet,(ip,0))
+  result={"status":"timeout"}
+  while time.monotonic()-start<1.0:
+   sock.settimeout(max(0.001,1.0-(time.monotonic()-start)))
+   data,addr=sock.recvfrom(128)
+   if addr[0]==ip and len(data)>=20 and data[0]==0 and data[1]==0 and struct.unpack("!H",data[6:8])[0]==seq and data[8:20]==token:
+    result={"status":"ok","ms":round((time.monotonic()-start)*1000,3),"lessThan":False}
+    break
+except PermissionError:
+ result={"status":"permission"}
+except (socket.timeout,TimeoutError):
+ result={"status":"timeout"}
+except OSError as e:
+ result={"status":"unreachable" if e.errno in (errno.ENETUNREACH,errno.EHOSTUNREACH,errno.ECONNREFUSED) else "unavailable"}
+except Exception:
+ result={"status":"unavailable"}
+print(json.dumps(result))
+`;
+const probeEnv=()=>({...process.env,PATH:'/usr/bin:/bin',LC_ALL:'C'});
+function datagramProbe(ip){
+  return new Promise(resolve=>execFile('python3',['-c',DGRAM_PING,ip],{timeout:2500,maxBuffer:8192,env:probeEnv()},(err,out)=>{
+    if(err)return resolve({status:'unavailable'});
+    try{const r=JSON.parse(out);if(r.status==='ok'&&Number.isFinite(r.ms)&&r.ms>=0)return resolve({status:'ok',ms:r.ms,lessThan:false});if(['permission','timeout','unreachable','unavailable'].includes(r.status))return resolve({status:r.status});}catch{}
+    resolve({status:'unavailable'});
+  }));
+}
+export async function icmp(ip) {
+  if (!isIPv4(ip)) return {status:'excluded'};
+  const r=await new Promise(resolve=>execFile('ping',['-4','-n','-c','1','-W','1','-w','2',ip],{timeout:2500,maxBuffer:8192,env:probeEnv()},(err,out,stderr)=>resolve(parseProbe(err,out,stderr))));
+  if(r.status!=='permission'&&r.status!=='unavailable')return r;
+  const fallback=await datagramProbe(ip);
+  return fallback.status==='unavailable'&&r.status==='permission'?r:fallback;
 }
 export async function readInventory(root) {
   const url=new URL(root);
   if (!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash) throw Error('Invalid NBI root');
   const endpoint=new URL(url.href.replace(/\/$/,'')+'/devices');
-  endpoint.searchParams.set('projection','_id,_lastInform,VirtualParameters.ZakWanSummary,InternetGatewayDevice.WANDevice,'+PARAMS.map(r=>r+'.ManagementServer.ConnectionRequestURL').join(','));
+  endpoint.searchParams.set('projection','_id,_lastInform,InternetGatewayDevice.WANDevice,'+PARAMS.map(r=>r+'.ManagementServer.ConnectionRequestURL').join(','));
   endpoint.searchParams.set('limit','5001');
   const response=await fetch(endpoint,{redirect:'error',signal:AbortSignal.timeout(5000),headers:{Accept:'application/json'}});
   if (!response.ok) throw Error('Inventory unavailable');
-  // The existing verified WAN parser needs the WANDevice tree. Never log or
+  // TR-069 service identification needs the WANDevice tree. Never log or
   // return it; bound the response to protect low-memory STBs.
   const reader=response.body?.getReader();
   if(!reader)throw Error('Missing inventory body');

@@ -2,7 +2,7 @@
   if(customElements.get('andhara-ping'))return;
   const elements=new Set(), visible=new Set(), results=new Map();
   const statuses={pending:'Mengukur…',timeout:'Timeout',unreachable:'Tidak terjangkau',unavailable:'N/A',permission:'Izin ping',excluded:'Di luar scope','no-ip':'Belum ada IP',ambiguous:'IP ambigu','stale-inform':'Inform lama',unknown:'N/A',stale:'Data lama',error:'N/A'};
-  const descriptions={timeout:'Tidak ada balasan ICMP; belum tentu ONT offline.',unreachable:'Server ACS tidak memiliki jalur ICMP yang berhasil.',excluded:'IP target di luar subnet pemantauan yang diizinkan.',ambiguous:'Beberapa IP WAN yang diizinkan atau IP yang dipakai bersama ONT lain.',permission:'Proses panel tidak diizinkan menjalankan ICMP.',unavailable:'Ping server tidak tersedia.','no-ip':'Tidak ada IP WAN terverifikasi atau IP manajemen IPv4 yang valid.','stale-inform':'Inform terakhir lebih dari 10 menit.',error:'API ping tidak tersedia.',stale:'Sampel ping sudah terlalu lama.'};
+  const descriptions={timeout:'Tidak ada balasan ICMP; belum tentu ONT offline.',unreachable:'Server ACS tidak memiliki jalur ICMP yang berhasil.',excluded:'IP target di luar subnet pemantauan yang diizinkan.',ambiguous:'Beberapa IP TR-069 atau IP dipakai bersama ONT lain.',permission:'Proses panel tidak diizinkan menjalankan ICMP.',unavailable:'Ping server tidak tersedia.','no-ip':'Tidak ada IP TR-069 atau Connection Request IPv4 yang valid.','stale-inform':'Inform terakhir lebih dari 10 menit.',error:'API ping tidak tersedia.',stale:'Sampel ping sudah terlalu lama.'};
   let timer, busy=false, cursor=0, tokenSeen='';
   const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
     for(const entry of entries) {if(entry.isIntersecting)visible.add(entry.target);else visible.delete(entry.target);}
@@ -19,11 +19,11 @@
     if(status==='ok'&&Number.isFinite(row?.ms)){
       value.textContent=(row.lessThan?'<':'')+Number(row.ms.toFixed(2))+' ms';el.dataset.level=row.ms<10?'good':row.ms<50?'medium':'high';
     }else{value.textContent=statuses[status]||'N/A';delete el.dataset.level;}
-    const target=row?.source==='wan'?'IP WAN ONT':row?.source==='management'?'IP manajemen ONT':'IP ONT';
+    const target=row?.source==='tr069'?'IP TR-069 ONT':row?.source==='management'?'IP Connection Request ONT':'IP TR-069 ONT';
     const info='ICMP server ACS → '+target+(row?.ip?' · '+row.ip:'')+(row?.checkedAt?' · '+Math.floor(age/1000)+' dtk lalu':'')+(descriptions[status]?' · '+descriptions[status]:'');
     el.title=info;el.setAttribute('aria-label',value.textContent+'; '+info);
     if(detail){
-      const label=document.createElement('span');label.className='ap-label';label.textContent='Ping ACS → ONT';
+      const label=document.createElement('span');label.className='ap-label';label.textContent='Ping ACS → TR-069';
       const meta=document.createElement('span');meta.className='ap-meta';meta.textContent=(row?.ip?target+' · '+row.ip:target)+(row?.checkedAt?' · '+Math.floor(age/1000)+' dtk lalu':'');
       el.replaceChildren(label,value,meta);
     }else el.replaceChildren(value);

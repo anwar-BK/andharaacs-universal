@@ -129,12 +129,24 @@ Pilihan PPPoE, IP Static, DHCP, Bridge serta VLAN dan port binding pada perangka
 bash verify.sh
 ```
 
-Source panel memiliki 157 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
+Source panel memiliki 170 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
 
 Public preview ini bukan jaminan dukungan produksi. Ketentuan distribusi komersial belum ditetapkan; dependency pihak ketiga tetap mengikuti lisensi masing-masing. Tidak terdapat database pelanggan, private key, kredensial gateway, atau state lisensi produksi dalam paket.
 
 ### Ping ONT realtime (R1)
 
-Kolom **Ping (ms)** di daftar perangkat dan indikator **Ping ACS → ONT** di detail ONT membaca ICMP asli dari server panel ke IP WAN layanan TR-069 (bukan WAN Internet saja). Jika parameter tersebut belum tersedia, gunakan IPv4 Connection Request URL yang unik dan diizinkan. Daftar yang terlihat diperbarui sekitar 5 detik, detail sekitar 2 detik. Tidak menggunakan Summon atau membuat task TR-069. Timeout bukan bukti ONT offline.
+Kolom **Ping (ms)** di daftar perangkat dan indikator **Ping ACS → TR-069** di detail ONT membaca ICMP asli dari server panel ke IP WAN layanan TR-069 (bukan WAN Internet saja). Jika parameter tersebut belum tersedia, gunakan IPv4 Connection Request URL yang unik dan diizinkan. Daftar yang terlihat diperbarui sekitar 5 detik, detail sekitar 2 detik. Tidak menggunakan Summon atau membuat task TR-069. Timeout bukan bukti ONT offline.
 
-Set `ACS_PING_CIDRS` pada konfigurasi environment panel jika subnet manajemen ONT berbeda dari subnet yang sudah diizinkan ACS; alamat publik tidak otomatis dipantau. Lihat [catatan Ping R1](CHANGELOG-PING-R1.md) untuk batasan, keamanan dan pengujian.
+**FIX3:** versi pemilihan target TR-069 ini telah menampilkan nilai ping aktual pada daftar ONT di satu instalasi STB R4. Installer Full dan Panel Only memeriksa izin ICMP datagram untuk akun panel non-root dan hanya mengaktifkan GID yang diperlukan bila memungkinkan. Konfigurasi yang lebih luas tidak diubah paksa.
+
+Untuk pemasangan baru, scope TR-069 khusus dapat ditentukan pada installer universal:
+
+```bash
+sudo bash install.sh --mode panel-only --ping-cidrs 192.168.100.0/24
+```
+
+Ganti subnet contoh dengan jaringan TR-069 milik operator. Opsi yang sama tersedia pada mode Full. Tanpa opsi tersebut, gunakan scope manajemen ACS atau default private/CGNAT; alamat publik tidak otomatis dipantau.
+
+**Upgrade terbatas untuk instalasi R4 yang sudah menggunakan Ping R1 FIX2:** [upgrade-andhara-ping-r1-fix3.sh](acs/tools/upgrade-andhara-ping-r1-fix3.sh). Updater memverifikasi source FIX2, menyiapkan backup, mendeteksi scope TR-069 privat, menguji UID/GID panel dan hanya me-restart panel; bukan installer Full atau migrasi instalasi versi lain. Jalankan dengan `--panel-url` yang merupakan origin HTTP panel aktif; tambahkan `--cidrs` bila subnet tidak dapat dideteksi. Jangan memakai installer baru untuk menimpa server existing.
+
+Lihat [catatan Ping R1](CHANGELOG-PING-R1.md) dan [hasil pengujian](TEST-RESULTS-PING-R1.txt). Installer universal yang diperbarui telah diuji dengan dry plan dan simulasi; pemasangan bersih fisik masih merupakan gate validasi LAB.

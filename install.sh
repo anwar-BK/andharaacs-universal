@@ -7,7 +7,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 source "$ROOT/acs/installer/bootstrap-lib.sh"
 source "$ROOT/acs/installer/hardware-lib.sh"
 CORE="$ROOT/acs/install.sh"
-MODE=''; PORT=2997; CWMP=''; ACCESS=lan; EXTRA=''; PLAN=0; PROFILE=auto; LEGACY=0
+MODE=''; PORT=2997; CWMP=''; ACCESS=lan; EXTRA=''; PING_CIDRS=''; PLAN=0; PROFILE=auto; LEGACY=0
 help(){
  cat <<'HELP'
 AndharaACS Universal V5.7 RC11 (kandidat LAB)
@@ -21,6 +21,7 @@ Tambahan:
   --panel-port 2997       ubah port panel
   --panel-access lan|loopback
   --panel-cidrs CIDR,CIDR  subnet admin tambahan, bukan 0.0.0.0/0
+  --ping-cidrs CIDR,CIDR   subnet TR-069 yang boleh dipantau (opsional)
   --plan                 cek konfigurasi tanpa mengubah server
 Dependency otomatis untuk server baru Ubuntu/Debian/Armbian x86_64/aarch64.
 STB 1 GB perlu swap aktif; Standard minimal 2 GB. Profil masih kandidat LAB.
@@ -36,6 +37,7 @@ while (($#)); do
   --cwmp-bind) (($#>=2))||die 'IP CWMP diperlukan'; CWMP=$2; [[ -n $CWMP ]]||die 'IP kosong'; shift 2;;
   --panel-access) (($#>=2))||die 'akses panel diperlukan'; ACCESS=$2; shift 2;;
   --panel-cidrs) (($#>=2))||die 'CIDR diperlukan'; EXTRA=$2; [[ -n $EXTRA ]]||die 'CIDR kosong'; shift 2;;
+  --ping-cidrs) (($#>=2))||die 'CIDR TR-069 diperlukan'; PING_CIDRS=$2; [[ -n $PING_CIDRS ]]||die 'CIDR TR-069 kosong'; shift 2;;
   --plan) PLAN=1; shift;;
   --help|-h) help; exit 0;;
   *) die "Opsi tidak diketahui: $1";;
@@ -59,6 +61,7 @@ if [[ $PROFILE == standard && $LEGACY == 1 ]]; then die 'Standard tidak boleh me
 if [[ $CORE_MODE != full && -n $CWMP ]]; then die '--cwmp-bind hanya untuk Full Installation.'; fi
 args=(--mode "$CORE_MODE" --panel-port "$PORT" --panel-access "$ACCESS")
 [[ -z $EXTRA ]] || args+=(--panel-cidrs "$EXTRA")
+[[ -z $PING_CIDRS ]] || args+=(--ping-cidrs "$PING_CIDRS")
 [[ -z $CWMP ]] || args+=(--cwmp-bind "$CWMP")
 if [[ $CORE_MODE == full ]]; then args+=(--profile "$PROFILE"); fi
 if ((LEGACY)); then args+=(--allow-legacy-stb); fi

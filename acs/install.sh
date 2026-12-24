@@ -6,16 +6,17 @@ SRC=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 source "$SRC/installer/hardware-lib.sh"
 source "$SRC/installer/native-stb.sh"
 source "$SRC/installer/bootstrap-lib.sh"
+source "$SRC/installer/ping-permission.sh"
 APP=/opt/andharaacs-v57-lab
 ENGINE=/opt/andharaacs-v57-lab-engine
 SERVICE=andharaacs-v57-lab
 ACCOUNT=andharaacs-v57-lab
 PROJECT=andharaacs-v57-lab
 UNIT=/etc/systemd/system/$SERVICE.service
-MODE=auto; PORT=2997; BIND=127.0.0.1; PANEL_ACCESS=lan; PANEL_CIDRS=; PLAN=0; PROFILE=auto; LEGACY=0; PANEL_HEAP=0
+MODE=auto; PORT=2997; BIND=127.0.0.1; PANEL_ACCESS=lan; PANEL_CIDRS=; PING_CIDRS=; PLAN=0; PROFILE=auto; LEGACY=0; PANEL_HEAP=0
 usage(){ cat <<'HELP'
 AndharaACS Universal RC11 — LAB ONLY
-Usage: sudo bash install.sh [--mode auto|local|external|full] [--panel-port 2997] [--panel-access lan|loopback] [--panel-cidrs CIDR,CIDR] [--cwmp-bind 127.0.0.1] [--plan]
+Usage: sudo bash install.sh [--mode auto|local|external|full] [--panel-port 2997] [--panel-access lan|loopback] [--panel-cidrs CIDR,CIDR] [--ping-cidrs CIDR,CIDR] [--cwmp-bind 127.0.0.1] [--plan]
   auto: read-only detect local NBI; otherwise suggest external in web wizard.
   local/external: install panel only; existing engine remains untouched.
   full: isolated engine (Standard 2 GB, STB ARM64 1 GB + swap).
@@ -23,6 +24,7 @@ Usage: sudo bash install.sh [--mode auto|local|external|full] [--panel-port 2997
   --allow-legacy-stb  EOL MongoDB 4.4.18 only after explicit LAB acceptance
   --panel-access: default lan (all IPv4 interfaces; private client networks); loopback optional.
   --panel-cidrs: additional trusted IPv4 networks, e.g. 20.20.10.0/24.
+  --ping-cidrs: optional explicit routed ONT TR-069 subnets; not panel login ACL.
   --cwmp-bind: local IPv4 address for NEW managed CWMP; default loopback.
   --plan: display proposed paths and mode without changing anything.
 Requires Linux Debian/Ubuntu/Armbian, Node 22.13+ (22.x), npm, systemd.
@@ -37,6 +39,7 @@ while (($#)); do case "$1" in
  --panel-port) (($#>=2)) || die 'port diperlukan'; PORT=$2; shift 2;;
  --panel-access) (($#>=2)) || die 'mode akses panel diperlukan'; PANEL_ACCESS=$2; shift 2;;
  --panel-cidrs) (($#>=2)) || die 'CIDR panel diperlukan'; PANEL_CIDRS=$2; [[ -n $PANEL_CIDRS ]] || die 'CIDR kosong'; shift 2;;
+ --ping-cidrs) (($#>=2)) || die 'CIDR TR-069 diperlukan'; PING_CIDRS=$2; [[ -n $PING_CIDRS ]] || die 'CIDR TR-069 kosong'; shift 2;;
  --cwmp-bind) (($#>=2)) || die 'IP diperlukan'; BIND=$2; shift 2;;
  --plan) PLAN=1; shift;;
  -h|--help) usage; exit 0;;
@@ -64,7 +67,18 @@ if [[ -n $PANEL_CIDRS ]]; then
   (( (value & mask) == value )) || die 'CIDR harus alamat network'
  done
 fi
-if ((PLAN)); then printf 'LAB mode=%s panel=%s:%s akses=%s cwmp-bind=%s profil=%s\nPanel: %s\nEngine baru (full saja): %s\nTidak ada perubahan.\n' "$MODE" "$PANEL_HOST" "$PORT" "$PANEL_ACCESS" "$BIND" "$PROFILE" "$APP" "$ENGINE"; exit 0; fi
+if [[ -n $PING_CIDRS ]]; then
+ [[ ${#PING_CIDRS} -le 1024 && $PING_CIDRS =~ ^[0-9./,]+$ && $PING_CIDRS != ,* && $PING_CIDRS != *, && $PING_CIDRS != *,,* ]]||die 'Scope ping TR-069 tidak valid'
+ IFS=',' read -r -a PCIDRS <<<"$PING_CIDRS"
+ for cidr in "${PCIDRS[@]}";do
+  [[ $cidr =~ ^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})/(8|9|[12][0-9]|3[0-2])$ ]]||die 'Scope ping harus IPv4 /8–/32'
+  a=${BASH_REMATCH[1]};b=${BASH_REMATCH[2]};c=${BASH_REMATCH[3]};d=${BASH_REMATCH[4]};prefix=${BASH_REMATCH[5]}
+  ((a>0 && a<224 && a!=127 && b<=255 && c<=255 && d<=255))||die 'Scope ping mengandung IP terlarang'
+  value=$((a*16777216+b*65536+c*256+d));mask=$(((0xffffffff << (32-prefix)) & 0xffffffff))
+  (((value & mask)==value))||die 'Scope ping harus alamat network'
+ done
+fi
+if ((PLAN)); then printf 'LAB mode=%s panel=%s:%s akses=%s cwmp-bind=%s profil=%s ping-scope=%s\nPanel: %s\nEngine baru (full saja): %s\nTidak ada perubahan.\n' "$MODE" "$PANEL_HOST" "$PORT" "$PANEL_ACCESS" "$BIND" "$PROFILE" "${PING_CIDRS:-management/default-private}" "$APP" "$ENGINE"; exit 0; fi
 [[ $EUID == 0 ]] || die 'jalankan sebagai root'
 [[ -d /run/systemd/system ]] || die 'systemd diperlukan'
 [[ -f /etc/os-release ]] || die 'OS tidak dikenal'
@@ -136,6 +150,7 @@ failed(){ local rc=$?; trap - EXIT; if ((rc)); then
  if ((service_created)); then systemctl disable --now "$SERVICE.service" >/dev/null 2>&1 || true; fi
  if ((${#NATIVE_UNITS[@]})); then systemctl disable --now "${NATIVE_UNITS[@]}" >/dev/null 2>&1 || true; fi
  if ((compose_started)); then compose stop >/dev/null 2>&1 || true; fi
+ ping_restore_install_permission || echo 'Izin ICMP berubah di luar installer; tidak ditimpa otomatis.' >&2
  echo 'Instalasi gagal. Service/proyek BARU dihentikan jika sempat dimulai. File/volume baru disimpan untuk diagnosis; instalasi lama tidak dihapus.' >&2
  fi; exit "$rc"; }
 trap failed EXIT
@@ -190,6 +205,10 @@ if [[ $MODE == full ]]; then
 elif [[ $MODE == local ]]; then printf '{"mode":"existing-local"}\n' > "$APP/installer-profile.json"
 else printf '{"mode":"external"}\n' > "$APP/installer-profile.json"; fi
 chown root:"$ACCOUNT" "$APP/installer-profile.json"; chmod 0640 "$APP/installer-profile.json"
+if command -v setpriv >/dev/null && command -v python3 >/dev/null && command -v sysctl >/dev/null; then
+ ping_provision_install_permission "$ACCOUNT" || echo 'PERINGATAN: izin ICMP panel belum dapat disiapkan secara terbatas. Fitur lain tetap berjalan; periksa Ping R1.' >&2
+else echo 'PERINGATAN: setpriv/python3/sysctl belum tersedia; izin ICMP belum diverifikasi.' >&2;fi
+panel_ping_env='';if [[ -n $PING_CIDRS ]];then panel_ping_env="Environment=ACS_PING_CIDRS=$PING_CIDRS";fi
 panel_node_env=''; if ((PANEL_HEAP)); then panel_node_env="Environment=NODE_OPTIONS=--max-old-space-size=$PANEL_HEAP"; fi
 cat > "$UNIT" <<UNIT
 [Unit]
@@ -204,6 +223,7 @@ WorkingDirectory=$APP
 Environment=HOME=$APP
 Environment=PORT=$PORT
 $panel_node_env
+$panel_ping_env
 Environment=ACS_PANEL_ACCESS=$PANEL_ACCESS
 Environment=ACS_PANEL_EXTRA_CIDRS=$PANEL_CIDRS
 ExecStart=$NODE $APP/launcher.mjs

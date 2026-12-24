@@ -19,6 +19,11 @@ Repo ini hanya source panel dan installer. License Center dan alat penerbit teta
 - [ ] Uji integrasi dengan NBI GenieACS nyata dan ONT baru di LAB, termasuk parameter write-only, fault/expiry, Inform lambat, factory reset, konflik preset dinamis dan verifikasi Connection Request.
 - [ ] Uji browser halaman pemeriksaan preset/wizard plus aplikasi panel dan klien portal existing. Klien portal harus validasi ulang token dan menambahkan `accesscode` pada detail/deteksi vendor; pembatasan admin perlu diuji terhadap role NOC yang direncanakan.
 
+## Tambahan Ping R1 FIX3
+- [x] Daftar ONT pada instalasi R4 pengguna menampilkan ping aktual setelah patch TR-069 dan izin ICMP. Tidak berlaku sebagai bukti seluruh model atau pengujian detail.
+- [x] Sinkronisasi source, updater FIX2 → FIX3, permission provisioning Full/Panel Only (tanpa CAP_NET_RAW), scope installer opsional, 170 tes otomatis.
+- [ ] Validasi detail ONT, reboot dan instalasi universal bersih pada mesin nyata; cek route, GID dan persistensi izin ICMP.
+
 ## Bukti parameter pengguna (read-only, bukan pengujian fisik)
 23 sampel metadata dari 27 inventory yang diberikan, 16 kelompok model/firmware dan 18.031 entri parameter. Engine mengenali 50/50 instance WAN dan path VLAN writable 50/50. Binding dapat dibaca/diinterpretasi 34/50 instance; 16 belum memiliki binding cache yang cukup atau relasi belum pasti. 64 instance WiFi terdeteksi (semua TR-098 pada sampel). Profil F670L didasarkan pada referensi backup struktur dan simulasi, belum ada ONT F670L nyata terverifikasi. TR-181 memakai parameter standar dengan fixture simulasi, bukan data nyata pengguna. Dataset tidak diikutsertakan dan credential tidak dimasukkan.
 

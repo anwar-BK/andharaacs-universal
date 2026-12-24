@@ -73,3 +73,29 @@ test('compiled desktop, mobile and detail insertions are syntactically valid and
   assert.throws(()=>patchPingBundle('wrong version'));
   assert.equal(spawnSync(process.execPath,['--input-type=module','--check'],{input:patched,maxBuffer:4*1024*1024}).status,0);
 });
+
+test('WAN target matches verified list IPv4 even with management URL outside scope',async()=>{
+  const {selectTarget,wanIps}=await import('../ont-ping.mjs');
+  const wg=(ip,type='Static',service='INTERNET',enabled=true)=>({X_HW_SERVICELIST:{_value:service},Enable:{_value:enabled},ConnectionType:{_value:'IP_Routed'},AddressingType:{_value:type},ExternalIPAddress:{_value:ip}});
+  const withWan=(id,cr,ips)=>{const d=device(id,cr);d.InternetGatewayDevice.WANDevice={1:{WANConnectionDevice:{1:{WANIPConnection:Object.fromEntries(ips.map((x,i)=>[i+1,x]))}}}};return d;};
+  const ranges=parseRanges('10.0.20.0/24,50.50.50.0/24');
+  const d=withWan('a','192.168.1.1',[wg('10.0.20.18'),wg('10.0.20.20','DHCP','TR069')]);
+  assert.deepEqual(wanIps(d),['10.0.20.18']);
+  assert.deepEqual(selectTarget(d,ranges),{ip:'10.0.20.18',source:'wan'});
+  assert.deepEqual(selectTarget(withWan('b','192.168.1.1',[wg('10.0.20.18'),wg('50.50.50.251','DHCP')]),ranges),{status:'ambiguous',source:'wan'});
+  assert.deepEqual(selectTarget(withWan('b','10.0.20.19',[wg('8.8.8.8')]),ranges),{status:'excluded',source:'wan',ip:'8.8.8.8'});
+  assert.deepEqual(selectTarget(withWan('b','10.0.20.19',[wg('10.0.20.18','Static','TR069')]),ranges),{ip:'10.0.20.19',source:'management'});
+  assert.deepEqual(selectTarget(withWan('b','10.0.20.19',[wg('10.0.20.18','Static','INTERNET',false)]),ranges),{ip:'10.0.20.19',source:'management'});
+  const vp=device('v','192.168.1.1');vp.VirtualParameters={ZakWanSummary:{_value:JSON.stringify([{type:'PPPoE',ip:'50.50.50.251',verified:true}])}};
+  assert.deepEqual(selectTarget(vp,ranges),{ip:'50.50.50.251',source:'wan'});
+  const calls=[];const svc=createOntPing({getNbi:()=> 'http://127.0.0.1:7557',managementCidrs:()=>['10.0.20.0/24','50.50.50.0/24'],getLocal:()=>[],now:()=>time,read:async()=>[d,vp],probe:async ip=>{calls.push(ip);return {status:'ok',ms:2.5};}});
+  const result=await svc.batch(['a','v']);assert.deepEqual(result.map(r=>[r.ip,r.source,r.status]),[['10.0.20.18','wan','pending'],['50.50.50.251','wan','pending']]);
+  await tick();assert.deepEqual(calls,['10.0.20.18','50.50.50.251']);assert.equal((await svc.batch(['a']))[0].source,'wan');
+});
+test('duplicate candidate addresses across WAN and management prevent a misleading result',async()=>{
+ const {inventoryTargets}=await import('../ont-ping.mjs');
+ const a=device('a','192.168.1.1'),b=device('b','10.0.20.18');
+ a.VirtualParameters={ZakWanSummary:{_value:'[{"type":"Static","ip":"10.0.20.18","verified":true}]'}};
+ const r=inventoryTargets([a,b],parseRanges('10.0.20.0/24'),[]);
+ assert.equal(r.get('a').status,'ambiguous');assert.equal(r.get('b').status,'ambiguous');
+});

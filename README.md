@@ -135,6 +135,6 @@ Public preview ini bukan jaminan dukungan produksi. Ketentuan distribusi komersi
 
 ### Ping ONT realtime (R1)
 
-Kolom **Ping (ms)** di daftar perangkat dan indikator **Ping ACS → ONT** di detail ONT membaca ICMP asli dari server panel ke alamat manajemen IPv4 ONT. Daftar yang terlihat diperbarui sekitar 5 detik, detail sekitar 2 detik. Tidak menggunakan Summon atau membuat task TR-069. Timeout bukan bukti ONT offline.
+Kolom **Ping (ms)** di daftar perangkat dan indikator **Ping ACS → ONT** di detail ONT membaca ICMP asli dari server panel ke alamat WAN Internet IPv4 terverifikasi yang ditampilkan panel; jika belum ada WAN, gunakan IP manajemen IPv4 bila diizinkan. Daftar yang terlihat diperbarui sekitar 5 detik, detail sekitar 2 detik. Tidak menggunakan Summon atau membuat task TR-069. Timeout bukan bukti ONT offline.
 
 Set `ACS_PING_CIDRS` pada konfigurasi environment panel jika subnet manajemen ONT berbeda dari subnet yang sudah diizinkan ACS; alamat publik tidak otomatis dipantau. Lihat [catatan Ping R1](CHANGELOG-PING-R1.md) untuk batasan, keamanan dan pengujian.

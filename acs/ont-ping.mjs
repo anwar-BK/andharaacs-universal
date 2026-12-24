@@ -2,6 +2,7 @@
 import { execFile } from 'node:child_process';
 import { isIPv4 } from 'node:net';
 import { networkInterfaces } from 'node:os';
+import { cachedWan } from './zak-v54-wan.mjs';
 
 const DEFAULT_RANGES = ['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','100.64.0.0/10'];
 const PARAMS = ['InternetGatewayDevice','Device'];
@@ -37,6 +38,39 @@ export function managementIp(device) {
   }
   return ips.size===1?{ip:[...ips][0]}:{status:ips.size?'ambiguous':'no-ip'};
 }
+// Match the same verified Internet WAN classifier used by /api/getdevice.
+export function wanIps(device) {
+  return [...new Set(cachedWan(device).wan.filter(row=>row.verified===true&&row.type!=='Bridge'&&isIPv4(row.ip)&&row.ip!=='0.0.0.0').map(row=>row.ip))];
+}
+export function selectTarget(device,ranges,local=[]) {
+  const wan=wanIps(device);
+  if(wan.length){
+    const allowed=wan.filter(ip=>permitted(ip,ranges,local));
+    if(allowed.length===1)return {ip:allowed[0],source:'wan'};
+    if(allowed.length>1)return {status:'ambiguous',source:'wan'};
+    return {status:'excluded',source:'wan',...(wan.length===1?{ip:wan[0]}:{})};
+  }
+  const management=managementIp(device);
+  if(management.ip&&!permitted(management.ip,ranges,local))return {...management,source:'management',status:'excluded'};
+  return {...management,source:'management'};
+}
+// Build a duplicate-address map across all reported candidate addresses,
+// including those not selected on another device.
+export function inventoryTargets(rows,ranges,local=[]) {
+  const next=new Map(),owners=new Map();
+  for(const row of rows){
+    const id=row?._id;
+    if(typeof id!=='string'||!ID.test(id))continue;
+    const wan=wanIps(row),cr=managementIp(row);
+    for(const ip of new Set([...wan,...(cr.ip?[cr.ip]:[])])){
+      if(!owners.has(ip))owners.set(ip,new Set());
+      owners.get(ip).add(id);
+    }
+    next.set(id,{...selectTarget(row,ranges,local),date:Date.parse(row._lastInform)});
+  }
+  for(const target of next.values())if(!target.status&&target.ip&&owners.get(target.ip)?.size>1)target.status='ambiguous';
+  return next;
+}
 export function parseProbe(error, stdout='', stderr='') {
   const out=String(stdout)+'\n'+String(stderr);
   if (error?.code==='ENOENT') return {status:'unavailable'};
@@ -53,15 +87,21 @@ export function icmp(ip) {
   if (!isIPv4(ip)) return Promise.resolve({status:'excluded'});
   return new Promise(resolve=>execFile('ping',['-n','-c','1','-W','1','-w','2',ip],{timeout:2500,maxBuffer:8192,env:{...process.env,LC_ALL:'C'}},(err,out,stderr)=>resolve(parseProbe(err,out,stderr))));
 }
-async function readInventory(root) {
+export async function readInventory(root) {
   const url=new URL(root);
   if (!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash) throw Error('Invalid NBI root');
   const endpoint=new URL(url.href.replace(/\/$/,'')+'/devices');
-  endpoint.searchParams.set('projection','_id,_lastInform,'+PARAMS.map(r=>r+'.ManagementServer.ConnectionRequestURL').join(','));
+  endpoint.searchParams.set('projection','_id,_lastInform,VirtualParameters.ZakWanSummary,InternetGatewayDevice.WANDevice,'+PARAMS.map(r=>r+'.ManagementServer.ConnectionRequestURL').join(','));
   endpoint.searchParams.set('limit','5001');
   const response=await fetch(endpoint,{redirect:'error',signal:AbortSignal.timeout(5000),headers:{Accept:'application/json'}});
   if (!response.ok) throw Error('Inventory unavailable');
-  const rows=await response.json();
+  // The existing verified WAN parser needs the WANDevice tree. Never log or
+  // return it; bound the response to protect low-memory STBs.
+  const reader=response.body?.getReader();
+  if(!reader)throw Error('Missing inventory body');
+  let total=0;const chunks=[];
+  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>16*1024*1024){await reader.cancel();throw Error('Inventory too large');}chunks.push(value);}}finally{reader.releaseLock();}
+  const rows=JSON.parse(Buffer.concat(chunks,total).toString('utf8'));
   if (!Array.isArray(rows)||rows.length>5000) throw Error('Inventory exceeds safe limit');
   return rows;
 }
@@ -83,18 +123,7 @@ export function createOntPing({getNbi,managementCidrs=()=>[],getLocal=ownIps,ext
     pendingRefresh=(async()=>{
       const rows=await read(root);
       if(!Array.isArray(rows)||rows.length>5000)throw Error('Inventory exceeds safe limit');
-      const next=new Map(), counts=new Map();
-      for(const row of rows) {
-        if(typeof row?._id!=='string'||!ID.test(row._id)) continue;
-        const target=managementIp(row);
-        if(target.ip) counts.set(target.ip,(counts.get(target.ip)||0)+1);
-        const date=Date.parse(row._lastInform);
-        next.set(row._id,{...target,date});
-      }
-      for(const target of next.values()) {
-        if(target.ip&&counts.get(target.ip)>1) target.status='ambiguous';
-        else if(target.ip&&!permitted(target.ip,ranges,local)) target.status='excluded';
-      }
+      const next=inventoryTargets(rows,ranges,local);
       inventory=next;rootKey=key;loadedAt=now();
       for(const [k,c] of cache) if(now()-c.checkedAt>60000||!valid(c.id,c.ip))cache.delete(k);
     })();
@@ -103,9 +132,9 @@ export function createOntPing({getNbi,managementCidrs=()=>[],getLocal=ownIps,ext
   function targetFor(id) {
     const t=inventory.get(id);
     if(!t) return {status:'unknown'};
-    if(t.status) return {status:t.status};
+    if(t.status) return {status:t.status,source:t.source,displayIp:t.ip};
     if(!Number.isFinite(t.date)||now()-t.date>600000||t.date>now()+60000)return {status:'stale-inform'};
-    return {ip:t.ip};
+    return {ip:t.ip,source:t.source};
   }
   function valid(id,ip) { return targetFor(id).ip===ip; }
   function pump() {
@@ -114,7 +143,7 @@ export function createOntPing({getNbi,managementCidrs=()=>[],getLocal=ownIps,ext
       if(!valid(job.id,job.ip))continue;
       active.add(key);running++;
       Promise.resolve().then(()=>probe(job.ip)).catch(()=>({status:'unavailable'})).then(result=>{
-        if(valid(job.id,job.ip))cache.set(key,{...result,id:job.id,ip:job.ip,checkedAt:now()});
+        if(valid(job.id,job.ip))cache.set(key,{...result,id:job.id,ip:job.ip,source:targetFor(job.id).source,checkedAt:now()});
       }).finally(()=>{running--;active.delete(key);pump();});
     }
   }
@@ -123,13 +152,13 @@ export function createOntPing({getNbi,managementCidrs=()=>[],getLocal=ownIps,ext
     const rows=[];
     for (const id of ids) {
       const t=targetFor(id);
-      if(!t.ip){rows.push({id,status:t.status});continue;}
+      if(!t.ip){rows.push({id,status:t.status,source:t.source,...(t.displayIp?{ip:t.displayIp}:{})});continue;}
       const key=id+'|'+t.ip, sample=cache.get(key), fast=id===detail;
       if((!sample||now()-sample.checkedAt>=(fast?1800:4500))&&!active.has(key)&&!queue.has(key)&&queue.size<40) {
         const job={id,ip:t.ip};queue.set(key,job);
         if(fast){const rest=[...queue.entries()];queue.clear();queue.set(key,job);for(const [k,v] of rest)if(k!==key)queue.set(k,v);}
       }
-      rows.push(sample&&now()-sample.checkedAt<=(fast?8000:15000)?{...sample,ageMs:Math.max(0,now()-sample.checkedAt)}:{id,ip:t.ip,status:sample?'stale':'pending'});
+      rows.push(sample&&now()-sample.checkedAt<=(fast?8000:15000)?{...sample,ageMs:Math.max(0,now()-sample.checkedAt)}:{id,ip:t.ip,source:t.source,status:sample?'stale':'pending'});
     }
     pump();
     return rows;

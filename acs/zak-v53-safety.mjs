@@ -1,3 +1,4 @@
+import { installSystemControl } from './andhara-system-control.mjs';
 import {installDetailManagement} from './andhara-detail-management.mjs';
 import {createAutoCr} from './auto-cr.mjs';
 // V5.3.1 - cached panel; manual pilot is disabled unless explicitly configured.
@@ -312,6 +313,7 @@ export function installSafety(app,authenticateToken,{licenseActive=()=>false,adm
     catch {return res.status(503).json({message:'Antrean tidak dapat dibaca. Coba lagi.'});}
   });
   installDetailManagement(app,authenticateToken,{tryLock,unlock,adminCheck,configuredNbi,presetApproval});
+  installSystemControl(app,authenticateToken,{tryLock,unlock,adminCheck,configuredNbi,presetApproval,root:()=>engine().root,managementCidrs:()=>engine().ranges,extraLocal:()=>engine().cwmp?[new URL(engine().cwmp).hostname]:[],enabled:()=>engine().manual&&licenseActive()});
   app.use(guard);
   app.get('/api/zak-safety/status',authenticateToken,(req,res)=>res.json({...pilot.status(),version:"5.4.9",mode:"direct_manual_monitoring",manualRefresh:engine().manual,maxPendingTasks:3,queueObserver:true,automatic: auto.status()}));
   app.post('/api/zak-safety/pilot-refresh',authenticateToken,async(req,res)=>{

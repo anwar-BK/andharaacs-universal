@@ -154,3 +154,9 @@ Lihat [catatan Ping R1](CHANGELOG-PING-R1.md) dan [hasil pengujian](TEST-RESULTS
 ### Notification R1 — status baca ONT baru
 
 Badge lonceng menghitung ONT baru yang belum dibaca, bukan seluruh pendaftaran hari ini. Buka lonceng untuk menandai otomatis, atau klik **Tandai semua dibaca**. Riwayat ONT dan statistik hari ini tetap utuh; status baca disimpan per admin di SQLite panel. Peringatan WAN aktif tetap tampil sampai masalahnya ditangani. Full dan Panel Only mencakup perbaikan ini; untuk R4 dengan Ping FIX3 gunakan updater di [acs/tools/upgrade-andhara-notifikasi-r1.sh](acs/tools/upgrade-andhara-notifikasi-r1.sh) (hanya restart panel, backup/rollback otomatis).
+
+### System Control R1 — akses web WAN dan reboot
+
+Admin dapat mengaktifkan/menonaktifkan HTTP/HTTPS WAN pada Huawei bila parameter ACL yang dikenal, nilai dan metadata writable benar-benar tersedia. Aktivasi memerlukan konfirmasi pembatasan akses oleh jaringan NOC/VLAN/ACL (panel tidak mengubah aturan router). Vendor/firmware tanpa mapping terverifikasi tetap tidak dapat ditulis; reboot TR-069 tidak bergantung vendor. Cek TCP 80/443 hanya menuju IP Connection Request yang valid dan unik dalam scope. Reboot manual per ONT, konfirmasi, cooldown 3 menit selama proses panel hidup, expiry task 25 detik dan pembatalan task 202 yang teridentifikasi; hasil tidak pasti tidak dicoba ulang. Firewall, kredensial dan rute legacy tetap dikunci.
+
+Full Installation dan Panel Only mencakup System R1. R4 yang sudah memasang Ping FIX3 dan Notification R1 dapat memakai [upgrade-andhara-system-r1.sh](acs/tools/upgrade-andhara-system-r1.sh) dengan backup/rollback dan hanya restart panel. Pemasangan tidak mengaktifkan akses WAN atau reboot ONT secara otomatis.

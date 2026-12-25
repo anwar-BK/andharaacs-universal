@@ -11,7 +11,7 @@ MODE=''; PORT=2997; CWMP=''; ACCESS=lan; EXTRA=''; PING_CIDRS=''; PLAN=0; PROFIL
 help(){
  cat <<'HELP'
 AndharaACS Universal V5.7 RC11 (kandidat LAB)
-  sudo bash install.sh                   # pilih Full atau Panel Only
+  sudo bash install.sh                   # otomatis Panel Only jika GenieACS lokal terdeteksi
   sudo bash install.sh --mode full       # auto pilih IP CWMP jika satu IP LAN
   sudo bash install.sh --mode panel-only # hanya panel, tanpa Docker/engine baru
 Tambahan:
@@ -45,6 +45,11 @@ while (($#)); do
 done
 if [[ -z $MODE ]]; then
  if ((PLAN)); then MODE=panel-only
+ elif command -v curl >/dev/null && command -v python3 >/dev/null &&
+      curl --noproxy '*' -fsS --max-time 3 'http://127.0.0.1:7557/devices?limit=1&projection=_id' |
+        python3 -c 'import json,sys; a=json.load(sys.stdin); sys.exit(not (isinstance(a,list) and len(a)<=1 and all(isinstance(x,dict) and isinstance(x.get("_id"),str) for x in a)))' 2>/dev/null;then
+  MODE=panel-only
+  echo 'GenieACS lokal terdeteksi. Memasang Panel Only otomatis; engine dan ONT existing tidak diubah.'
  elif [[ -t 0 ]]; then
   printf '\n==========================================\n  ANDHARAACS UNIVERSAL — V5.7 RC11\n==========================================\n  1. Full Installation (STB 1 GB / Server 2 GB; otomatis)\n  2. Panel Only (GenieACS existing)\n  0. Batal\n'
   read -r -p 'Pilih mode [1/2/0]: ' choice

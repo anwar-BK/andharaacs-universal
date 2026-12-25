@@ -60,7 +60,7 @@ Setelah instalasi berhasil, buka `http://IP_SERVER:2997/setup`, masukkan kode se
 ## AutoCR — onboarding ONT baru (RC11 + AutoCR R1)
 
 - Pada **Full Installation**, AutoCR terpasang bersama panel dan mulai mendeteksi perangkat baru setelah setup. Baseline mencakup semua ID ONT yang sudah terdaftar sebelum aktivasi. Pengiriman task hanya berlangsung dengan lisensi aktif.
-- Pada **Panel Only**, buka halaman **Pemeriksaan preset** (`/device-review.html`) pada alamat panel, tinjau preset/provision bila ada, lalu aktifkan AutoCR sebagai admin. Jangan mengaktifkan dua pengelola kredensial pada engine yang sama.
+- Hanya jika ingin mengaktifkan otomasi kredensial **AutoCR pada Panel Only**, buka halaman **Pemeriksaan preset** (`/device-review.html`) pada alamat panel, tinjau preset/provision bila ada, lalu aktifkan AutoCR sebagai admin. Jangan mengaktifkan dua pengelola kredensial pada engine yang sama.
 - AutoCR memakai NBI yang sudah dikunci oleh setup. Setiap 60 detik, maksimal satu task baru dalam antrean global terbatas; hanya dua parameter Connection Request standar pada root TR-098/TR-181 yang terbukti writable dapat diubah. Password dibuat dengan generator acak kriptografis. Tidak ada perubahan WAN, WiFi, akun ACS, interval Inform, reboot, atau provision existing.
 - Pemilik task diperiksa dari ID dan fingerprint payload; task AutoCR untuk ONT lain tidak lagi otomatis memblokir Summon. Pengiriman yang hasilnya tidak pasti tidak diulang secara buta. Status ONT baru tersedia pada halaman pemeriksaan preset.
 - Summon manual otomatis aktif untuk semua jaringan ONT terdaftar; wizard tidak meminta subnet. Scope khusus tetap opsional di Pengaturan. Uji otomatis hanya dilakukan untuk alamat Connection Request literal yang valid, Inform terbaru dan (pada scope semua IP) alamat yang unik. HTTP 202 adalah antrean/belum terverifikasi, bukan keberhasilan.
@@ -85,7 +85,7 @@ Panduan lengkap: [PANDUAN-INSTALASI-ANDHARAACS-V57-RC11.txt](PANDUAN-INSTALASI-A
 - XSFG XSF609 (OUI 001141): RX Power signed dBm dibaca langsung dari cache parameter GPON yang telah dipastikan pada satu ONT. Mapping TX dan suhu mentah belum terverifikasi; tidak menambah task refresh otomatis untuk model ini.
 - Discovery parameter aktual dan dukungan beberapa profil Huawei, FiberHome, ZTE serta vendor lain.
 - Pengaturan WAN PPPoE, DHCP, IP Static, Bridge, VLAN/binding dan SSID sesuai parameter writable yang tersedia.
-- Review preset, pemeriksaan tujuan task, perlindungan WAN manajemen.
+- Review preset untuk otomasi kredensial, pemeriksaan tujuan task, perlindungan WAN manajemen; operasi manual per perangkat tidak membutuhkan review tersebut.
 - Setup Wizard, Full/Panel Only, akses LAN, client lisensi.
 
 Tidak semua ONT mendukung seluruh operasi. Uji ONT LAB terlebih dahulu; perubahan WAN/SSID dapat memutus Internet/WiFi sementara.
@@ -129,7 +129,7 @@ Pilihan PPPoE, IP Static, DHCP, Bridge serta VLAN dan port binding pada perangka
 bash verify.sh
 ```
 
-Source panel memiliki 170 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
+Source panel memiliki 193 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
 
 Public preview ini bukan jaminan dukungan produksi. Ketentuan distribusi komersial belum ditetapkan; dependency pihak ketiga tetap mengikuti lisensi masing-masing. Tidak terdapat database pelanggan, private key, kredensial gateway, atau state lisensi produksi dalam paket.
 
@@ -163,3 +163,14 @@ Full Installation dan Panel Only mencakup System R1. R4 yang sudah memasang Ping
 
 ### Full Access R1
 Wizard tidak memerlukan CIDR; Summon dan Ping mengikuti IP manajemen ONT terdaftar, bukan input IP bebas. Kontrol admin tetap diautentikasi. Untuk RC11 System R1 yang sudah terpasang (termasuk setup yang belum selesai), gunakan [upgrade-andhara-full-akses-r1.sh](acs/tools/upgrade-andhara-full-akses-r1.sh); backup otomatis, rollback jika panel gagal start, hanya restart panel.
+
+### Easy Install R1 — alur instalasi dan penggunaan
+
+- Jalankan `sudo bash install.sh`: deteksi NBI lokal standar yang berhasil akan memilih Panel Only otomatis. Jika tidak terdeteksi, pilih Full pada server baru atau Panel Only untuk engine lain. `--mode full` tetap eksplisit dan ditolak bila GenieACS/MongoDB existing terdeteksi.
+- Wizard memilih engine hasil deteksi. Untuk NBI lokal/Full, rincian koneksi disembunyikan dalam Pengaturan koneksi; external menampilkan input NBI. Masukkan kode setup sekali pakai, buat password admin, klik Selesai sekali. Koneksi diperiksa otomatis dan panel terbuka (login otomatis pada tab yang sama jika berhasil).
+- Summon, refresh detail, konfigurasi manual yang didukung, dan reboot per ONT tidak meminta persetujuan snapshot preset. Antrean ONT lain tidak memblokir operasi manual. Operasi masih memerlukan admin dan lisensi aktif; satu operasi manual diproses pada satu waktu, task konfigurasi aktif pada ONT yang sama tidak dibangunkan secara tidak sengaja, target Connection Request diperiksa, dan task gagal tidak diulang otomatis. GenieACS existing menjalankan preset/provision miliknya seperti biasa, termasuk saat Inform akibat Connection Request. Tidak ada perubahan preset/provision saat pemasangan.
+- Full Access R1 tetap menjadi default: semua jaringan ONT terdaftar yang valid, bukan input alamat bebas. Ping installer menguji socket ICMP akun non-root dan memperbaiki range overflow LXC `65534 65534` hanya jika grup tersebut juga tidak bisa membuka socket. Range valid yang dipakai akun lain tidak diperluas/ditimpa secara otomatis. Jika kernel membatasi penulisan sysctl, Ping dapat tetap memerlukan konfigurasi host.
+- Nama pelanggan dapat dimuat/disimpan melalui HTTP pada jaringan admin tepercaya tanpa mandatory HTTPS dari browser; autentikasi admin database tetap berlaku. HTTPS tetap dianjurkan dan HTTP tidak boleh diekspos ke Internet. Aturan perlindungan kredensial tidak diubah. Nama lama dari sistem lain tidak diimpor otomatis.
+- AutoCR Full tetap otomatis bila mesin baru dan lisensi aktif. Panel Only tidak mengubah kredensial ONT existing secara otomatis; AutoCR bersifat opsional (review khusus hanya bila ingin menyalakan otomasi kredensial). Tidak diperlukan untuk Summon.
+- Aktivasi lisensi tetap mengikuti License Center. Pembayaran end-to-end publik belum tersedia sampai endpoint HTTPS, kunci publik penerbit yang benar dan gateway produksi dipersiapkan.
+- Updater instalasi panel Full Access R1: `acs/tools/upgrade-andhara-easy-install-r1.sh`. Backup dan rollback panel; tidak merestart GenieACS atau ONT, dan tidak mengubah file lisensi, database atau konfigurasi engine.

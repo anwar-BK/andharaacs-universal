@@ -18,7 +18,7 @@ function fake(options={}){
   }
   if(method==='DELETE'){deletes.push(p);return response(200,{})}
   if(p==='/devices'){const q=JSON.parse(u.searchParams.get('query'));return response(200,q._id?[data]:[data,...(options.duplicate?[{...data,_id:'OTHER'}]:[])])}
-  if(p==='/tasks')return response(200,options.pending?[{device:id}]:[]);
+  if(p==='/tasks')return response(200,options.pending?[{device:id}]:(options.otherTasks||[]));
   if(p==='/presets')return response(200,options.presets||[]);
   if(p==='/provisions')return response(200,[]);
   throw Error('Unexpected '+p)
@@ -56,8 +56,8 @@ test('202 must not be reported as success; only exact task cancelled; no automat
  assert.deepEqual(f.deletes,['/tasks/112233445566778899001122']);assert.equal(f.tasks.length,1);
  assert.equal((await f.manage('reboot',id,{confirmed:true})).status,429);assert.equal(f.tasks.length,1);
 });
-test('scope, duplicate target, stale inform, task queue, unapproved presets',async()=>{
- for(const opts of [{scope:['10.0.99.0/24']},{duplicate:true},{pending:true},{presets:[{_id:'unreviewed'}]}]){
+test('scope, duplicate target, stale inform and same ONT task queue',async()=>{
+ for(const opts of [{scope:['10.0.99.0/24']},{duplicate:true},{pending:true}]){
  const f=fake(opts);assert.equal((await f.manage('reboot',id,{confirmed:true})).status,409);assert.equal(f.tasks.length,0);
  }
  const f=fake();f.advance(601000);assert.equal((await f.manage('reboot',id,{confirmed:true})).status,409);assert.equal(f.tasks.length,0);
@@ -88,3 +88,5 @@ test('all scope permits registered ONT on an unlisted routed network',async()=>{
  const r=await f.manage('web',id,{protocol:'http',enabled:true,restrictedNetwork:true});
  assert.equal(r.status,200);assert.equal(f.tasks.length,1);
 });
+
+test('manual reboot works with existing presets and unrelated tasks without global approval',async()=>{const f=fake({presets:[{_id:'existing'}],otherTasks:[1,2,3,4].map(i=>({device:'other'+i,name:'reboot'}))});assert.equal((await f.manage('reboot',id,{confirmed:true})).status,200);assert.equal(f.tasks.length,1);});

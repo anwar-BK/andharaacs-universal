@@ -371,10 +371,12 @@ for(const action of ['plans','options','list','create','refresh'])app.post('/api
   try{return res.json(await licenseStore.payments(action,req.body??{}));}catch{return res.status(400).json({message:'Pembayaran belum dapat diproses. Periksa invoice dan konfigurasi pusat sebelum mencoba kembali.'});}
 });
 app.get('/api/zak-customer-names', authenticateToken, zakNameAdmin, async (req,res)=>{
+  res.set('Cache-Control','no-store, private');
   try { return res.json({names:await zakNameAll('SELECT device_id,name FROM zak_customer_names ORDER BY device_id')}); }
   catch { return res.status(503).json({error:'Customer names unavailable'}); }
 });
 app.put('/api/zak-customer-names/:deviceId', authenticateToken, zakNameAdmin, async (req,res)=>{
+  res.set('Cache-Control','no-store, private');
   if(!req.is('application/json')) return res.status(415).json({error:'JSON required'});
   const id=req.params.deviceId, raw=req.body?.name;
   if(typeof id!=='string'||!id.length||id.length>512||/[\x00-\x1f\x7f]/.test(id)||typeof raw!=='string'||raw.length>120||/[\x00-\x1f\x7f]/.test(raw)) return res.status(400).json({error:'Invalid name or device ID'});

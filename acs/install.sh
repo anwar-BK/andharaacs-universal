@@ -78,7 +78,7 @@ if [[ -n $PING_CIDRS ]]; then
   (((value & mask)==value))||die 'Scope ping harus alamat network'
  done
 fi
-if ((PLAN)); then printf 'LAB mode=%s panel=%s:%s akses=%s cwmp-bind=%s profil=%s ping-scope=%s\nPanel: %s\nEngine baru (full saja): %s\nTidak ada perubahan.\n' "$MODE" "$PANEL_HOST" "$PORT" "$PANEL_ACCESS" "$BIND" "$PROFILE" "${PING_CIDRS:-management/default-private}" "$APP" "$ENGINE"; exit 0; fi
+if ((PLAN)); then printf 'LAB mode=%s panel=%s:%s akses=%s cwmp-bind=%s profil=%s ping-scope=%s\nPanel: %s\nEngine baru (full saja): %s\nTidak ada perubahan.\n' "$MODE" "$PANEL_HOST" "$PORT" "$PANEL_ACCESS" "$BIND" "$PROFILE" "${PING_CIDRS:-all registered ONT networks}" "$APP" "$ENGINE"; exit 0; fi
 [[ $EUID == 0 ]] || die 'jalankan sebagai root'
 [[ -d /run/systemd/system ]] || die 'systemd diperlukan'
 [[ -f /etc/os-release ]] || die 'OS tidak dikenal'

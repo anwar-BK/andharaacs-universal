@@ -28,6 +28,9 @@ beban fisik. Bukan jaminan kapasitas jumlah ONT.
 3. JALANKAN
    sudo bash install.sh
 
+   GenieACS lokal standar terdeteksi: Panel Only otomatis.
+   Jika tidak terdeteksi, pilih:
+
    1 = Full Installation
        Otomatis memilih STB 1 GB atau Standard 2 GB.
        Paket dasar, Node.js, Docker, GenieACS,
@@ -47,7 +50,12 @@ beban fisik. Bukan jaminan kapasitas jumlah ONT.
    Gunakan kode setup yang dicetak di terminal.
    Jika kode tidak tampil:
    sudo journalctl -u andharaacs-v57-lab -b -n 40 --no-pager
-   Isi akun admin, tes NBI, lakukan aktivasi lisensi.
+   Isi kode setup dan password admin. Klik Selesai.
+   NBI diuji otomatis, panel dibuka dan login otomatis
+   jika berhasil. Setelah lisensi aktif, Summon/Ping dan
+   kontrol manual yang didukung langsung tersedia.
+   Tidak perlu menyetujui preset untuk operasi manual.
+   Panel Only tidak mengubah kredensial ONT existing.
 
 5. PORT
    2997  : panel LAN IPv4

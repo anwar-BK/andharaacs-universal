@@ -51,7 +51,14 @@ ping_provision_install_permission(){
  ((rc==77))||return 1
  old=$(ping_read_range)||return 1
  read -r lo hi <<< "$old"
- new=$(ping_range_plan "$lo" "$hi" "$gid")||return 1
+ if ! new=$(ping_range_plan "$lo" "$hi" "$gid");then
+  # An unmapped kernel GID in a container may appear as 65534 65534.
+  # Do not revoke another group that actually has working ICMP access.
+  [[ $lo == 65534 && $hi == 65534 ]]||return 1
+  if ping_socket_for_account "$uid" 65534;then return 1;else rc=$?;fi
+  ((rc==77))||return 1
+  new="$gid $gid"
+ fi
  [[ $new != "$old" && ! -e $PING_SYSCTL_CONFIG && ! -L $PING_SYSCTL_CONFIG ]]||return 1
  PING_RANGE_OLD=$old;PING_RANGE_NEW=$new
  PING_SYSCTL_BODY=$(printf '# ANDHARAACS TR-069: izin ICMP datagram akun panel\nnet.ipv4.ping_group_range = %s\n' "$new")

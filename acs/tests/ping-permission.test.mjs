@@ -47,3 +47,21 @@ test('fresh installer accepts explicit TR-069 CIDR in dry plan without system ch
  const r=spawnSync('bash',[root,...args],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/ping-scope=192\.168\.100\.0\/24/);assert.match(r.stdout,/Tidak ada perubahan/);
  for(const bad of ['192.168.100.11/24','0.0.0.0/0','127.0.0.0/8','192.168.1.0/24,','not a subnet'])assert.notEqual(spawnSync('bash',[root,'--mode','panel-only','--ping-cidrs',bad,'--plan']).status,0);
 });
+
+test('LXC unmapped overflow group is repaired automatically but a real allowed 65534 group is preserved',()=>{
+ const r=shell(`
+ tmp=$(mktemp -d);trap 'rm -rf "$tmp"' EXIT
+ PING_SYSCTL_CONFIG="$tmp/ping.conf";printf '65534 65534\\n' > "$tmp/range"
+ id(){ echo 998; }
+ sysctl(){ if [[ $1 == -n ]];then cat "$tmp/range";else printf '%s\\n' "\${2#*=}" > "$tmp/range";fi; }
+ can65534=0
+ ping_socket_for_account(){ if [[ $2 == 65534 && $can65534 == 1 ]];then return 0;fi;[[ $2 == 998 && $(cat "$tmp/range") == '998 998' ]]||return 77; }
+ ping_provision_install_permission panel
+ [[ $(cat "$tmp/range") == '998 998' && -f $PING_SYSCTL_CONFIG ]]
+ ping_restore_install_permission
+ [[ $(cat "$tmp/range") == '65534 65534' && ! -e $PING_SYSCTL_CONFIG ]]
+ can65534=1
+ ! ping_provision_install_permission panel
+ [[ $(cat "$tmp/range") == '65534 65534' && ! -e $PING_SYSCTL_CONFIG ]]
+ `);assert.equal(r.status,0,r.stderr+'\n'+r.stdout);
+});

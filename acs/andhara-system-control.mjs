@@ -2,7 +2,6 @@
 import { networkInterfaces } from 'node:os';
 import { createConnection } from 'node:net';
 import { parseRanges, permitted, managementIp } from './ont-ping.mjs';
-import { reviewedAuth } from './zak-v542-monitor.mjs';
 const ROOT='InternetGatewayDevice', ACL=ROOT+'.X_HW_Security.AclServices';
 export const WEB_PATHS=Object.freeze({http:ACL+'.HTTPWanEnable',https:ACL+'.HTTPSWanEnable'});
 const CR=['InternetGatewayDevice.ManagementServer.ConnectionRequestURL','Device.ManagementServer.ConnectionRequestURL'];
@@ -25,7 +24,7 @@ const tcp=(ip,port)=>new Promise(resolve=>{
  const done=ok=>{socket.destroy();resolve(ok)};
  socket.setTimeout(1500);socket.once('connect',()=>done(true));socket.once('timeout',()=>done(false));socket.once('error',()=>done(false));
 });
-export function createSystemControl({root,managementCidrs,configuredNbi,request=globalThis.fetch,now=Date.now,getLocal=localIps,extraLocal=()=>[],presetApproval=async()=>false,probe=tcp,enabled=()=>true,audit=()=>{}}){
+export function createSystemControl({root,managementCidrs,configuredNbi,request=globalThis.fetch,now=Date.now,getLocal=localIps,extraLocal=()=>[],probe=tcp,enabled=()=>true,audit=()=>{}}){
  const cooldown=new Map();
  async function base(){if(!enabled())err(423,'Kontrol sistem dinonaktifkan.');let r,c;try{r=origin(await root());c=origin(await configuredNbi())}catch{err(409,'NBI panel belum valid.')}if(r!==c)err(409,'NBI tidak sesuai engine yang dikonfigurasi.');return r;}
  async function fetchNbi(base,p,options={}){return request(base+p,{redirect:'error',signal:AbortSignal.timeout(options.method==='POST'?20000:5000),...options});}
@@ -49,10 +48,8 @@ export function createSystemControl({root,managementCidrs,configuredNbi,request=
   return cr.ip;
  }
  async function safety(base,id){
-  const [tasks,presets]=await Promise.all([read(base,'/tasks'),read(base,'/presets')]);
-  if(tasks.some(t=>t.device===id)||tasks.length>=3)err(409,'Antrean ONT/ACS masih aktif. Tunggu dan periksa task.');
-  const provisions=presets.length?await read(base,'/provisions'):[];
-  if(!reviewedAuth(presets,provisions)&&!await presetApproval(presets,provisions))err(409,'Preset belum disetujui. Tidak ada task baru.');
+  const tasks=await read(base,'/tasks?'+new URLSearchParams({query:JSON.stringify({device:id})}));
+  if(tasks.some(t=>t.device===id))err(409,'ONT ini masih memiliki Task. Tunggu atau periksa antrean perangkat.');
  }
  async function submit(base,id,payload){
   // expiry is relative seconds in GenieACS; no retry and no unbounded queue.

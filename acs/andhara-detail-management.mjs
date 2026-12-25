@@ -1,8 +1,8 @@
 // Administrator-triggered STB management. The legacy mutation guard remains intact.
 import { readFileSync, lstatSync } from 'node:fs';
 import { isIP } from 'node:net';
-import { reviewedAuth } from './zak-v542-monitor.mjs';
 import { engine,normalizeNbi } from './universal-engine.mjs';
+import { reviewedAuth } from './zak-v542-monitor.mjs';
 import { allWan,getWanProfile,readBinding,portExists,csvBindingValue,flagMap,getWifiRows,chooseConnectionMode,globalBindingRoot,trimDot,getCapabilities } from './device-profile.mjs';
 
 const R='InternetGatewayDevice', WLAN=R+'.LANDevice.1.WLANConfiguration';
@@ -161,10 +161,13 @@ export function createManager({request=globalThis.fetch,getPilot,now=Date.now,cf
  const req=async(path,options={})=>request(ROOT+path,{redirect:'error',signal:AbortSignal.timeout(options.method==='POST'?22000:5000),...options});
  const read=async(path)=>{const r=await req(path);if(!r.ok)fail(502,'Gagal membaca GenieACS (HTTP '+r.status+').');const j=await r.json();if(!Array.isArray(j))fail(502,'Format respons GenieACS salah.');return j;};
  const device=async id=>{const a=await read(query('devices',{_id:id},['_id','_lastInform','_deviceId','InternetGatewayDevice.WANDevice','InternetGatewayDevice.LANDevice','InternetGatewayDevice.X_ZTE-COM_PortBinding','InternetGatewayDevice.ManagementServer.ConnectionRequestURL','Device.WiFi','Device.ManagementServer.ConnectionRequestURL'].join(',')));if(a.length!==1||a[0]._id!==id)fail(404,'ONT tidak ditemukan.');return a[0];};
- const queue=async id=>{const q=await read('/tasks');if(q.some(t=>t.device===id))fail(409,'ONT masih memiliki Task (termasuk fault/pending). Periksa antrean dahulu.');if(q.length>=3)fail(409,'Antrean ACS penuh; coba setelah antrean berkurang.');};
+ // Legacy explicit pilot is an opt-in, restricted test mode; production
+ // admin uses the ordinary per-ONT path with no global approval gate.
+ const pilotMode=getPilot!==undefined;
+ const queue=async id=>{const q=await read(pilotMode?'/tasks':query('tasks',{device:id}));if(q.some(t=>t.device===id))fail(409,'ONT masih memiliki Task (termasuk fault/pending). Periksa antrean dahulu.');if(pilotMode&&q.length>=3)fail(409,'Antrean pilot penuh.');};
+ const reviewPilot=async()=>{if(!pilotMode)return;const presets=await read('/presets'),provisions=presets.length?await read('/provisions'):[];if(!reviewedAuth(presets,provisions)&&!await presetApproval(presets,provisions))fail(409,'Preset/provision pilot belum disetujui.');};
  async function task(id,payload,pilot){
-  const d=await device(id);allowTarget(d,pilot,now(),cfg);await queue(id);
-  const presets=await read('/presets'),provisions=presets.length?await read('/provisions'):[];if(!reviewedAuth(presets,provisions)&&!await presetApproval(presets,provisions))fail(409,'Preset/provision berubah atau belum disetujui. Tidak ada task baru dikirim.');
+  const d=await device(id);allowTarget(d,pilot,now(),cfg);await queue(id);await reviewPilot();
   let r,j;try{r=await req('/devices/'+encodeURIComponent(id)+'/tasks?timeout=15000&connection_request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,expiry:60})});try{j=await r.json();}catch{}}catch{fail(409,'Status Task belum pasti (timeout/koneksi). Periksa antrean dan konfigurasi ONT sebelum mencoba lagi.','DETAIL_UNCERTAIN');}
   if(r.status===202){
    let cancelled=false;
@@ -309,8 +312,7 @@ export function createManager({request=globalThis.fetch,getPilot,now=Date.now,cf
     p=getPilot();if(!p||p.deviceId!==id)fail(423,'Target tidak diizinkan.','DETAIL_LOCKED');
    }
    try{if(normalizeNbi(await configuredNbi())!==ROOT)throw Error('mismatch');}catch{fail(409,'URL NBI panel tidak sesuai engine terkonfigurasi.');}
-   const presets=await read('/presets'),provisions=presets.length?await read('/provisions'):[];if(!reviewedAuth(presets,provisions)&&!await presetApproval(presets,provisions))fail(409,'Preset/provision existing belum disetujui untuk konfigurasi. Buka pemeriksaan engine sebelum mengirim task.');
-   await queue(id);const d=await device(id);
+   await reviewPilot();await queue(id);const d=await device(id);
    // The admin selects a device in the existing panel. No device allowlist or setup step is needed.
    if(!p)p=targetFromDevice(d,id,now(),cfg);
    allowTarget(d,p,now(),cfg);
@@ -353,8 +355,8 @@ export function createManager({request=globalThis.fetch,getPilot,now=Date.now,cf
   finally{try{audit({at:new Date(now()).toISOString(),actor,deviceId:validId(id)?id:null,operation:op,outcome,code});}catch{}}
  };
 }
-export function installDetailManagement(app,authenticateToken,{tryLock,unlock,adminCheck,configuredNbi,presetApproval}){
- const manage=createManager({configuredNbi,presetApproval,audit:row=>console.info('[DETAIL-MANAGEMENT]',JSON.stringify(row))});
+export function installDetailManagement(app,authenticateToken,{tryLock,unlock,adminCheck,configuredNbi}){
+ const manage=createManager({configuredNbi,audit:row=>console.info('[DETAIL-MANAGEMENT]',JSON.stringify(row))});
  const mount=(path,op,fromParam=false)=>app.post(path,authenticateToken,async(req,res)=>{
   res.set('Cache-Control','no-store');
   if(req.user?.role!=='admin'||req.user?.portal||req.user?.tokenType||!Number.isInteger(req.user?.userId)||!await adminCheck(req.user.userId).catch(()=>false))return res.status(403).json({success:false,message:'Admin required'});

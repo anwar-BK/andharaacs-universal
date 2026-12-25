@@ -114,7 +114,7 @@ test('foreign write and queue cap are respected',async t=>{
  for(let i=0;i<3;i++)f.tasks.set(String(i),{device:OLD,name:'getParameterValues',_id:String(i)});
  await f.worker.tick();assert.equal(f.posts.length,0);f.tasks.clear();await f.worker.tick();assert.equal(f.posts.length,1);
 });
-test('manual Summon skips only exact owned AutoCR tasks on other ONTs; blocks target and foreign writes',async t=>{
+test('manual Summon ignores unrelated tasks; blocks AutoCR and foreign writes on the chosen ONT',async t=>{
  const f=fixture(t);await f.worker.tick();f.advance();f.put(A);await f.worker.tick();const own=[...f.tasks.values()][0];
  let posts=0;
  const request=async(url,opts={})=>{
@@ -130,7 +130,7 @@ test('manual Summon skips only exact owned AutoCR tasks on other ONTs; blocks ta
  const manual=makeManual({request,now:f.opts.now,ownsAutoCrTask:t=>f.worker.ownsTask(t)});
  await manual(OLD);assert.equal(posts,1);
  const r=await manual(A);assert.match(r.body.message,/AutoCR/);assert.equal(posts,1);
- const foreign=makeManual({request,now:f.opts.now,ownsAutoCrTask:()=>false});assert.match((await foreign(OLD)).body.message,/di luar pembacaan aman/);assert.equal(posts,1);
+ const foreign=makeManual({request,now:f.opts.now,ownsAutoCrTask:()=>false});await foreign(OLD);assert.equal(posts,2);assert.match((await foreign(A)).body.message,/Task konfigurasi aktif/);assert.equal(posts,2);
 });
 
 test('credential management conflict in preset is blocked even after operator review',async t=>{

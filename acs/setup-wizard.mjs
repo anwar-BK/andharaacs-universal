@@ -42,9 +42,9 @@ const css=readFileSync(new URL('./setup/style.css',import.meta.url));
 export function renderSetupHtml(profile){
  let page=html.toString('utf8');
  if(profile?.mode==='managed-local'){
-  page=page.replace('value="existing-local" checked','value="existing-local" disabled').replace('value="external"','value="external" disabled').replace('class="choice disabled"','class="choice"').replace('value="managed-local" disabled','value="managed-local" checked').replace('Engine bawaan belum disiapkan oleh installer.','Engine bawaan sudah disiapkan; koneksi akan diuji sebelum disimpan.').replace('id="nbi" type="url"','id="nbi" readonly type="url"').replace('id="cwmp" type="url"','id="cwmp" readonly value="'+profile.cwmpUrl+'" type="url"');
+  page=page.replace('Sumber: GenieACS lokal.','Sumber: GenieACS bawaan sudah disiapkan.').replace('value="existing-local" checked','value="existing-local" disabled').replace('value="external"','value="external" disabled').replace('class="choice disabled"','class="choice"').replace('value="managed-local" disabled','value="managed-local" checked').replace('Engine bawaan belum disiapkan oleh installer.','Engine bawaan sudah disiapkan; koneksi akan diuji sebelum disimpan.').replace('id="nbi" type="url"','id="nbi" readonly type="url"').replace('id="cwmp" type="url"','id="cwmp" readonly value="'+profile.cwmpUrl+'" type="url"');
  }else if(profile?.mode==='external'){
-  page=page.replace('value="existing-local" checked','value="existing-local"').replace('value="external"','value="external" checked').replace('value="http://127.0.0.1:7557"','value=""');
+  page=page.replace('Sumber: GenieACS lokal.','Sumber: GenieACS eksternal. Masukkan alamat NBI.').replace('id="connection"','id="connection" open').replace('value="existing-local" checked','value="existing-local"').replace('value="external"','value="external" checked').replace('value="http://127.0.0.1:7557"','value=""');
  }
  return page;
 }
@@ -70,7 +70,7 @@ export function createSetupServer({root,access=parsePanelAccess(),token=randomBy
    if(!check?.success)return json(res,502,{message:'Uji NBI gagal.'});
    if(!save)return json(res,200,{message:'Koneksi NBI berhasil.',deviceSample:check.deviceSample});
    const hash=await hashPassword(data.password);writeInitialConfig(root,cfg,hash);done=true;
-   res.once('finish',()=>onComplete(server));return json(res,200,{message:'Konfigurasi tersimpan. Panel akan dimulai. Login sebagai admin.'});
+   res.once('finish',()=>onComplete(server));return json(res,200,{message:'Konfigurasi tersimpan. Panel akan segera dibuka.'});
   }catch(e){return json(res,400,{message:e instanceof SyntaxError?'JSON/URL tidak valid.':e.code?'Penyimpanan setup gagal.':e.message});}finally{busy=false;}
  });
  server.requestTimeout=15000;server.headersTimeout=10000;server.maxHeadersCount=30;

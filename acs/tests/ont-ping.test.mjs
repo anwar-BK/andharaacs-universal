@@ -14,10 +14,17 @@ test('management target must be literal IPv4 and consistent',()=>{
   assert.deepEqual(managementIp(d),{status:'ambiguous'});
 });
 test('scope rejects unsafe/local addresses, accepts explicitly configured routed PPPoE',()=>{
-  const ranges=parseRanges('10.0.20.0/24,50.50.50.0/24,127.0.0.0/8,169.254.0.0/16,224.0.0.0/4,all');
+  const ranges=parseRanges('10.0.20.0/24,50.50.50.0/24,127.0.0.0/8,169.254.0.0/16,224.0.0.0/4');
   for(const ip of ['127.0.0.1','169.254.169.254','224.0.0.1','10.0.20.0','10.0.20.255','10.0.20.2','8.8.8.8'])assert.equal(permitted(ip,ranges,['10.0.20.2']),false,ip);
   assert.equal(permitted('50.50.50.251',ranges),true);
   assert.equal(permitted('10.0.20.18',ranges),true);
+});
+test('all registered ONT IPv4 networks allowed; special and local destinations excluded',()=>{
+ for(const entry of ['all','0.0.0.0/0']){
+  const ranges=parseRanges(entry);
+  for(const ip of ['10.0.20.18','192.168.93.183','50.50.50.251','20.20.10.23'])assert.equal(permitted(ip,ranges),true,ip);
+  for(const ip of ['127.0.0.1','169.254.169.254','224.0.0.1','100.100.100.200','168.63.129.16','10.20.30.2'])assert.equal(permitted(ip,ranges,['10.20.30.2']),false,ip);
+ }
 });
 test('ping parser retains real measurement, never invents zero',()=>{
   assert.deepEqual(parseProbe(null,'64 bytes: time=1.23 ms'),{status:'ok',ms:1.23,lessThan:false});

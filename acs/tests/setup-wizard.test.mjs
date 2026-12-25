@@ -12,7 +12,7 @@ const hash='$2b$12$'+'A'.repeat(53); // synthetic hash for filesystem/HTTP tests
 const save={...local,password,confirmPassword:password};
 function temp(t){const root=mkdtempSync(join(tmpdir(),'andhara-setup-'));t.after(()=>rmSync(root,{recursive:true,force:true}));return root;}
 async function fixture(t,opts={}){const root=temp(t),f=createSetupServer({root,hashPassword:async()=>hash,probe:async()=>({success:true,deviceSample:1}),...opts});f.server.listen(0,'127.0.0.1');await once(f.server,'listening');t.after(()=>new Promise(resolve=>{f.server.close(resolve);f.server.closeAllConnections();}));const origin='http://127.0.0.1:'+f.server.address().port;const post=(path,data,headers={})=>fetch(origin+'/api/setup/'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Setup-Token':f.token,...headers},body:JSON.stringify(data)});return {...f,root,origin,post};}
-test('RC3 local normalizes NBI and defaults all networks, no writes or automatic refresh',()=>{const cfg=validateSetup(local);assert.equal(cfg.root,'http://127.0.0.1:7557');assert.deepEqual(cfg.ranges,['all']);assert.equal(cfg.manual,false);assert.equal(cfg.auto,false);});
+test('RC3 local normalizes NBI and defaults all networks and manual Summon, no automatic refresh',()=>{const cfg=validateSetup(local);assert.equal(cfg.root,'http://127.0.0.1:7557');assert.deepEqual(cfg.ranges,['all']);assert.equal(cfg.manual,true);assert.equal(cfg.auto,false);});
 test('RC3 external NBI and IPv6 URL accepted',()=>{assert.equal(validateSetup(external).mode,'external');assert.equal(validateSetup({...external,nbiUrl:'http://[2001:db8::1]:7557'}).root,'http://[2001:db8::1]:7557');});
 test('RC4 refuses managed provisioning without installer profile',()=>assert.throws(()=>validateSetup({...local,mode:'managed-local'}),/RC4/));
 test('RC3 rejects nonlocal URL in local mode, auth, query and extra keys',()=>{for(const input of [{...local,nbiUrl:external.nbiUrl},{...local,nbiUrl:'http://user:pass@localhost:7557'},{...local,nbiUrl:'http://localhost:7557?x=y'},{...local,manualRefresh:true},{...local,cwmpUrl:'http://localhost:7547/devices'}])assert.throws(()=>validateSetup(input));});
@@ -34,9 +34,11 @@ test('RC3 setup uses real read-only HTTP probe against simulated NBI',async t=>{
  assert.deepEqual(requests,[['GET','/devices?limit=1&projection=_id']]);assert.equal(existsSync(join(f.root,'.env')),false);
 });
 
-test('Summon opt-in requires explicit management ranges and preserves existing default',()=>{
+test('Summon uses all networks by default; custom scope and opt-out remain compatible',()=>{
  const selected=validateSetup({...local,manualRefresh:true,managementCidrs:'10.0.20.0/24,192.168.93.0/24'});
  assert.equal(selected.manual,true);assert.deepEqual([...selected.ranges],['10.0.20.0/24','192.168.93.0/24']);
- for(const managementCidrs of ['','all','0.0.0.0/0','127.0.0.0/8','10.0.20.1/24'])assert.throws(()=>validateSetup({...local,manualRefresh:true,managementCidrs}));
- assert.equal(validateSetup(local).manual,false);
+ for(const managementCidrs of ['127.0.0.0/8','10.0.20.1/24'])assert.throws(()=>validateSetup({...local,manualRefresh:true,managementCidrs}));
+ for(const managementCidrs of ['','all','0.0.0.0/0'])assert.equal(validateSetup({...local,manualRefresh:true,managementCidrs}).manual,true);
+ assert.equal(validateSetup(local).manual,true);
+ assert.equal(validateSetup({...local,manualRefresh:false,managementCidrs:'all'}).manual,false);
 });

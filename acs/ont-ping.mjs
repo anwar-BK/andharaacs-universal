@@ -11,6 +11,7 @@ export function parseRanges(input) {
   const entries = Array.isArray(input) ? input : String(input||'').split(',');
   const result = [];
   for (const entry of entries) {
+    if (['all','0.0.0.0/0'].includes(String(entry).trim())) {result.push({network:0,mask:0,prefix:0});continue;}
     const [ip,prefix,...extra] = String(entry).trim().split('/');
     if (extra.length || !isIPv4(ip) || !/^(?:[1-9]|[12]\d|3[0-2])$/.test(prefix||'')) continue;
     const mask = (0xffffffff << (32-Number(prefix)))>>>0;

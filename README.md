@@ -63,7 +63,7 @@ Setelah instalasi berhasil, buka `http://IP_SERVER:2997/setup`, masukkan kode se
 - Pada **Panel Only**, buka halaman **Pemeriksaan preset** (`/device-review.html`) pada alamat panel, tinjau preset/provision bila ada, lalu aktifkan AutoCR sebagai admin. Jangan mengaktifkan dua pengelola kredensial pada engine yang sama.
 - AutoCR memakai NBI yang sudah dikunci oleh setup. Setiap 60 detik, maksimal satu task baru dalam antrean global terbatas; hanya dua parameter Connection Request standar pada root TR-098/TR-181 yang terbukti writable dapat diubah. Password dibuat dengan generator acak kriptografis. Tidak ada perubahan WAN, WiFi, akun ACS, interval Inform, reboot, atau provision existing.
 - Pemilik task diperiksa dari ID dan fingerprint payload; task AutoCR untuk ONT lain tidak lagi otomatis memblokir Summon. Pengiriman yang hasilnya tidak pasti tidak diulang secara buta. Status ONT baru tersedia pada halaman pemeriksaan preset.
-- Untuk Summon yang langsung siap, pilih **Aktifkan Summon manual** pada wizard dan isi subnet manajemen ONT yang benar. Uji otomatis hanya dilakukan untuk URL Connection Request literal yang lolos pengaman subnet dan Inform terbaru. HTTP 202 adalah antrean/belum terverifikasi, bukan keberhasilan.
+- Summon manual otomatis aktif untuk semua jaringan ONT terdaftar; wizard tidak meminta subnet. Scope khusus tetap opsional di Pengaturan. Uji otomatis hanya dilakukan untuk alamat Connection Request literal yang valid, Inform terbaru dan (pada scope semua IP) alamat yang unik. HTTP 202 adalah antrean/belum terverifikasi, bukan keberhasilan.
 - Pengelola panel berhenti apabila timer standalone AutoCR V1 terdeteksi atau preset/provision lain merujuk kredensial Connection Request. Jangan menghapus timer produksi hanya untuk mencoba preview ini. Penggantian timer perlu memastikan tidak ada task kredensial yang masih menunggu.
 
 Dokumentasi perubahan dan batasan: [CHANGELOG-AUTOCR-R1.md](CHANGELOG-AUTOCR-R1.md).
@@ -145,7 +145,7 @@ Untuk pemasangan baru, scope TR-069 khusus dapat ditentukan pada installer unive
 sudo bash install.sh --mode panel-only --ping-cidrs 192.168.100.0/24
 ```
 
-Ganti subnet contoh dengan jaringan TR-069 milik operator. Opsi yang sama tersedia pada mode Full. Tanpa opsi tersebut, gunakan scope manajemen ACS atau default private/CGNAT; alamat publik tidak otomatis dipantau.
+Ganti subnet contoh dengan jaringan TR-069 milik operator. Opsi yang sama tersedia pada mode Full. Tanpa opsi tersebut, gunakan scope manajemen ACS (default semua IP ONT terdaftar, termasuk alamat routed PPPoE).
 
 **Upgrade terbatas untuk instalasi R4 yang sudah menggunakan Ping R1 FIX2:** [upgrade-andhara-ping-r1-fix3.sh](acs/tools/upgrade-andhara-ping-r1-fix3.sh). Updater memverifikasi source FIX2, menyiapkan backup, mendeteksi scope TR-069 privat, menguji UID/GID panel dan hanya me-restart panel; bukan installer Full atau migrasi instalasi versi lain. Jalankan dengan `--panel-url` yang merupakan origin HTTP panel aktif; tambahkan `--cidrs` bila subnet tidak dapat dideteksi. Jangan memakai installer baru untuk menimpa server existing.
 
@@ -160,3 +160,6 @@ Badge lonceng menghitung ONT baru yang belum dibaca, bukan seluruh pendaftaran h
 Admin dapat mengaktifkan/menonaktifkan HTTP/HTTPS WAN pada Huawei bila parameter ACL yang dikenal, nilai dan metadata writable benar-benar tersedia. Aktivasi memerlukan konfirmasi pembatasan akses oleh jaringan NOC/VLAN/ACL (panel tidak mengubah aturan router). Vendor/firmware tanpa mapping terverifikasi tetap tidak dapat ditulis; reboot TR-069 tidak bergantung vendor. Cek TCP 80/443 hanya menuju IP Connection Request yang valid dan unik dalam scope. Reboot manual per ONT, konfirmasi, cooldown 3 menit selama proses panel hidup, expiry task 25 detik dan pembatalan task 202 yang teridentifikasi; hasil tidak pasti tidak dicoba ulang. Firewall, kredensial dan rute legacy tetap dikunci.
 
 Full Installation dan Panel Only mencakup System R1. R4 yang sudah memasang Ping FIX3 dan Notification R1 dapat memakai [upgrade-andhara-system-r1.sh](acs/tools/upgrade-andhara-system-r1.sh) dengan backup/rollback dan hanya restart panel. Pemasangan tidak mengaktifkan akses WAN atau reboot ONT secara otomatis.
+
+### Full Access R1
+Wizard tidak memerlukan CIDR; Summon dan Ping mengikuti IP manajemen ONT terdaftar, bukan input IP bebas. Kontrol admin tetap diautentikasi. Untuk RC11 System R1 yang sudah terpasang (termasuk setup yang belum selesai), gunakan [upgrade-andhara-full-akses-r1.sh](acs/tools/upgrade-andhara-full-akses-r1.sh); backup otomatis, rollback jika panel gagal start, hanya restart panel.

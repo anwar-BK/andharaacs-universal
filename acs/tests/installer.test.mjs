@@ -26,8 +26,8 @@ test('RC4 profile validates fixed local NBI and non-wildcard CWMP',()=>{
  for(const bad of [{...profile,nbiUrl:'http://example.org:7557'},{...profile,cwmpUrl:'http://0.0.0.0:7547'},{...profile,cwmpUrl:'http://192.168.1.1:7547/path'},{...profile,extra:true},{mode:'external',cwmpUrl:'http://localhost:7547'}])assert.throws(()=>validateProfile(bad));
 });
 test('RC4 reads profile only from regular file; rejects dangling symlink',t=>{const root=temp(t),f=join(root,'installer-profile.json');assert.equal(readProfile(root),null);writeFileSync(f,JSON.stringify(profile));assert.deepEqual(readProfile(root),profile);rmSync(f);symlinkSync(join(root,'missing'),f);assert.throws(()=>readProfile(root));});
-test('RC4 managed setup accepts only prepared exact addresses, defaults all and disables tasks',()=>{
- const cfg=validateSetup(input,{save:true,profile});assert.equal(cfg.mode,'managed-local');assert.equal(cfg.root,profile.nbiUrl);assert.equal(cfg.cwmp,profile.cwmpUrl);assert.deepEqual(cfg.ranges,['all']);assert.equal(cfg.manual,false);assert.equal(cfg.auto,false);
+test('RC4 managed setup accepts only prepared exact addresses, defaults all and enables manual Summon, disables automatic refresh',()=>{
+ const cfg=validateSetup(input,{save:true,profile});assert.equal(cfg.mode,'managed-local');assert.equal(cfg.root,profile.nbiUrl);assert.equal(cfg.cwmp,profile.cwmpUrl);assert.deepEqual(cfg.ranges,['all']);assert.equal(cfg.manual,true);assert.equal(cfg.auto,false);
  for(const bad of [{...input,nbiUrl:'http://127.0.0.1:9999'},{...input,cwmpUrl:''},{...input,mode:'external'}])assert.throws(()=>validateSetup(bad,{save:true,profile}));
  assert.throws(()=>validateSetup(input,{save:true}));
 });

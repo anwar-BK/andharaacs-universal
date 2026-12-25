@@ -29,7 +29,8 @@ const knownRoot=d=>{
 };
 const knownTask=t=>record(t)&&typeof t._id==='string'&&TASK_ID.test(t._id)&&typeof t.device==='string'&&VALID_ID.test(t.device);
 const fresh=(stamp,at)=>Number.isFinite(Date.parse(stamp))&&Date.parse(stamp)<=at&&at-Date.parse(stamp)<=FRESH;
-const explicitScope=cfg=>cfg.ranges.length>0&&!cfg.ranges.some(x=>['all','0.0.0.0/0','::/0'].includes(x));
+const wildcardScope=cfg=>cfg.ranges.some(x=>['all','0.0.0.0/0','::/0'].includes(x));
+const connectionHost=value=>{try{return new URL(value).hostname;}catch{return null;}};
 function atomic(file,state){
  const tmp=file+'.tmp-'+randomBytes(12).toString('hex');let fd;
  try{fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify(state)+'\n');fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,file);
@@ -59,7 +60,7 @@ export function createAutoCr({dir,cfg,defaultEnabled=false,licenseActive=()=>fal
  const getEntry=id=>Object.hasOwn(state.entries,id)?state.entries[id]:null;
  const status=()=>{
   const counts={};for(const [,e] of entries())counts[e.stage]=(counts[e.stage]||0)+1;
-  return {enabled:state?.enabled===true,status:legacy()?'legacy-worker':health,baselineAt:state?.baselineAt??null,protected:state?.protected?.length??0,unknownRegistration,counts,manualRefresh:cfg.manual===true,automaticVerification:cfg.manual===true&&explicitScope(cfg),intervalSeconds:60,
+  return {enabled:state?.enabled===true,status:legacy()?'legacy-worker':health,baselineAt:state?.baselineAt??null,protected:state?.protected?.length??0,unknownRegistration,counts,manualRefresh:cfg.manual===true,automaticVerification:cfg.manual===true&&cfg.ranges.length>0,intervalSeconds:60,
    attention:entries().filter(([,e])=>e.stage==='review'||e.stage==='unsupported'||e.stage==='credentials-applied').slice(-30).map(([device,e])=>({device,stage:e.stage,reason:e.reason||null}))};
  };
  const canWrite=()=>!error&&state.enabled&&licenseActive()&&!legacy();
@@ -168,10 +169,20 @@ export function createAutoCr({dir,cfg,defaultEnabled=false,licenseActive=()=>fal
        continue;
       }
       const urls=[...new Set(ROOTS.map(r=>leaf(details[0],r+'.ManagementServer.ConnectionRequestURL')?._value).filter(v=>typeof v==='string'&&v))];
-      if(!cfg.manual||!explicitScope(cfg)||urls.length!==1||!trustedConnection(urls[0],Date.parse(details[0]._lastInform),at,cfg)){
-       update(id,e,'credentials-applied','uji-summon-perlu-subnet-manajemen-dan-inform-valid');continue;
+      if(!cfg.manual||urls.length!==1||!trustedConnection(urls[0],Date.parse(details[0]._lastInform),at,cfg)){
+       update(id,e,'credentials-applied','uji-summon-perlu-alamat-management-dan-inform-valid');continue;
       }
       if(other||pending.length>=MAX_PENDING||foreignWrite)continue;
+      if(wildcardScope(cfg)){
+       // Wildcard permits all registered ONT networks, not duplicate or arbitrary targets.
+       const host=connectionHost(urls[0]);
+       const inventory=await read(q('devices',{},['_id',...ROOTS.map(r=>r+'.ManagementServer.ConnectionRequestURL')].join(',')));
+       if(inventory.some(row=>!record(row)||typeof row._id!=='string'))throw Error('nbi-format');
+       if(inventory.filter(row=>row._id===id&&ROOTS.some(r=>connectionHost(leaf(row,r+'.ManagementServer.ConnectionRequestURL')?._value)===host)).length!==1||
+          inventory.some(row=>row._id!==id&&ROOTS.some(r=>connectionHost(leaf(row,r+'.ManagementServer.ConnectionRequestURL')?._value)===host))){
+        update(id,e,'credentials-applied','alamat-management-tidak-unik');continue;
+       }
+      }
       await submit(id,e,{name:'getParameterValues',parameterNames:[e.root+'.ManagementServer.ConnectionRequestURL'],expiry:300},'verify-queued',true);break;
      }
     }

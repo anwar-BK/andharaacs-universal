@@ -15,8 +15,7 @@ export function validateSetup(input,{save=false,profile=null}={}){
  const provided=optional.some(k=>Object.hasOwn(input,k));
  if(Object.keys(input).sort().join()!==[...expected,...(provided?optional:[])].sort().join())throw Error('Field setup tidak valid.');
  if(provided&&(typeof input.manualRefresh!=='boolean'||typeof input.managementCidrs!=='string'||input.managementCidrs.length>2048))throw Error('Pengaturan Summon tidak valid.');
- const manual=input.manualRefresh===true,ranges=(input.managementCidrs||'').split(',').map(x=>x.trim()).filter(Boolean);
- if(manual&&(!ranges.length||ranges.some(x=>['all','0.0.0.0/0','::/0'].includes(x))))throw Error('Summon perlu subnet manajemen IPv4 eksplisit (contoh: 10.0.20.0/24).');
+ const manual=input.manualRefresh!==false,ranges=(input.managementCidrs||'').split(',').map(x=>x.trim()).filter(Boolean);
  if(input.mode==='managed-local'&&profile?.mode!=='managed-local')throw Error('Engine bawaan belum disiapkan. Jalankan installer RC4 mode full.');
  if(profile?.mode==='managed-local'&&input.mode!=='managed-local')throw Error('Instalasi ini khusus engine bawaan. Gunakan instalasi terpisah untuk engine lain.');
  if(!['existing-local','external','managed-local'].includes(input.mode))throw Error('Mode tidak valid.');

@@ -81,3 +81,10 @@ test('both compiled UIs preserve notification/ping and replace old reboot reques
  const files=process.env.ANDHARA_SYSTEM_FIXTURES?.split(':')||[new URL('../public/assets/index-BIwpXSQ6.js',import.meta.url)];
  for(const file of files){const s=fs.readFileSync(file,'utf8'),p=patchSystemBundle(s);execFileSync(process.execPath,['--input-type=module','--check'],{input:p});assert.match(p,/function andharaSystemControlR1/);assert.match(p,/andhara-system\/\$\{encodeURIComponent\(d\)\}\/reboot/);assert.match(p,/JSON.stringify\(\{confirmed:true\}\)/);if(s.includes('andharaNotificationReadR1'))assert.match(p,/andharaNotificationReadR1/);if(s.includes('data-andhara-ping-r1'))assert.match(p,/data-andhara-ping-r1/);assert.throws(()=>patchSystemBundle(p))}
 });
+
+test('all scope permits registered ONT on an unlisted routed network',async()=>{
+ const f=fake({scope:['all']});
+ f.data.InternetGatewayDevice.ManagementServer.ConnectionRequestURL._value='http://50.50.50.251:7547/';
+ const r=await f.manage('web',id,{protocol:'http',enabled:true,restrictedNetwork:true});
+ assert.equal(r.status,200);assert.equal(f.tasks.length,1);
+});

@@ -98,9 +98,15 @@ test('a vanished task with nonmatching cache is not reported as success or repea
  f.advance(700000);f.devs.get(A)._lastInform=new Date(Date.parse(f.devs.get(A)._lastInform)+700000).toISOString();await f.worker.tick();
  assert.equal(f.worker.status().counts.review,1);assert.equal(f.posts.length,1);
 });
-test('verification needs explicit CIDR and trusted current address, never automatically probes all',async t=>{
+test('wildcard verification refuses duplicate management address',async t=>{
  const f=fixture(t,{cfg:parseEngine({...base,ACS_MANAGEMENT_CIDRS:'all'})});await f.worker.tick();f.advance();f.put(A);await f.worker.tick();f.complete();f.advance();await f.worker.tick();
  assert.equal(f.posts.length,1);assert.equal(f.worker.status().counts['credentials-applied'],1);
+});
+test('wildcard verification accepts a unique current ONT on a new routed network',async t=>{
+ const f=fixture(t,{cfg:parseEngine({...base,ACS_MANAGEMENT_CIDRS:'all'})});
+ await f.worker.tick();f.advance();const d=f.put(A);d.InternetGatewayDevice.ManagementServer.ConnectionRequestURL._value='http://50.50.50.251:7547/';
+ await f.worker.tick();f.complete();f.advance();await f.worker.tick();
+ assert.equal(f.posts.length,2);assert.equal(f.posts[1].verify,true);assert.equal(f.worker.status().counts.ready,1);
 });
 test('foreign write and queue cap are respected',async t=>{
  const f=fixture(t);await f.worker.tick();f.advance();f.put(A);
@@ -120,11 +126,11 @@ test('manual Summon skips only exact owned AutoCR tasks on other ONTs; blocks ta
   throw Error('unexpected call');
  };
  // Refresh old Inform for a simulated manual read; credential write must not be awakened.
- f.devs.get(OLD)._lastInform=new Date().toISOString();
- const manual=makeManual({request,ownsAutoCrTask:t=>f.worker.ownsTask(t)});
+ f.devs.get(OLD)._lastInform=new Date(f.opts.now()).toISOString();
+ const manual=makeManual({request,now:f.opts.now,ownsAutoCrTask:t=>f.worker.ownsTask(t)});
  await manual(OLD);assert.equal(posts,1);
  const r=await manual(A);assert.match(r.body.message,/AutoCR/);assert.equal(posts,1);
- const foreign=makeManual({request,ownsAutoCrTask:()=>false});assert.match((await foreign(OLD)).body.message,/di luar pembacaan aman/);assert.equal(posts,1);
+ const foreign=makeManual({request,now:f.opts.now,ownsAutoCrTask:()=>false});assert.match((await foreign(OLD)).body.message,/di luar pembacaan aman/);assert.equal(posts,1);
 });
 
 test('credential management conflict in preset is blocked even after operator review',async t=>{

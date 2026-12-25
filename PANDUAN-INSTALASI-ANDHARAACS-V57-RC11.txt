@@ -93,3 +93,5 @@ CATATAN
 - Instalasi aktual/boot ulang dan uji ONT fisik
   pada RAM 1 GB dan 2 GB masih perlu dilakukan.
 ================================================
+
+Wizard baru: semua jaringan ONT terdaftar diizinkan secara bawaan; Summon aktif. Tidak perlu mengisi CIDR. AutoCR Panel Only tetap opt-in.

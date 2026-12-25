@@ -1,5 +1,6 @@
 // V5.7 RC1: one engine per panel database, explicit operator configuration.
 import {isIP, BlockList, createConnection} from 'node:net';
+import {networkInterfaces} from 'node:os';
 const invalid=()=>new Error('URL NBI tidak valid: gunakan origin HTTP/HTTPS, opsional /devices, tanpa kredensial atau query.');
 export function normalizeNbi(value){
  if(typeof value!=='string'||!value.trim()||value.length>2048)throw invalid();
@@ -33,6 +34,7 @@ export function parseEngine(env){
  const manual=bool(env,'ACS_MANUAL_REFRESH'), auto=bool(env,'ACS_AUTO_REFRESH');
  if(auto&&(mode!=='managed-local'||!cwmp))throw Error('Auto hanya untuk managed-local dengan CWMP terkonfigurasi');
  const protectedHosts=new Set([root,cwmp].filter(Boolean).map(v=>new URL(v).hostname.replace(/^\[|\]$/g,'')));
+ try{for(const nic of Object.values(networkInterfaces()).flat().filter(Boolean)){const ip=nic.address.split('%')[0];protectedHosts.add(isIP(ip)===6?new URL('http://['+ip+']/').hostname.slice(1,-1):ip);}}catch{/* Some isolated runtimes deny interface enumeration; engine and special hosts remain blocked. */}
  return Object.freeze({root,devices:root+'/devices',mode,cwmp,ranges:Object.freeze(ranges),manual,auto,allows(host){
   if(typeof host!=='string')return false;host=host.replace(/^\[|\]$/g,'');
   if(protectedHosts.has(host))return false;

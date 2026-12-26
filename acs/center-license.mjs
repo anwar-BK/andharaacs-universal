@@ -7,7 +7,7 @@ import {randomBytes} from 'node:crypto';
 const isId=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 function exists(p){try{lstatSync(p);return true}catch(e){if(e.code==='ENOENT')return false;throw e}}
 function small(p,max=4096){const st=lstatSync(p);if(!st.isFile()||st.isSymbolicLink()||st.size>max)throw Error('File lisensi tidak valid.');return readFileSync(p,'utf8').trim()}
-function checkout(row){if(!row.checkoutUrl)return row;const u=new URL(row.checkoutUrl);if(u.username||u.password||u.port||u.protocol!=='https:'||!(row.provider==='duitku'&&u.hostname==='app-sandbox.duitku.com'&&u.pathname==='/redirect_checkout'||row.provider==='midtrans'&&u.hostname==='app.sandbox.midtrans.com'&&u.pathname.startsWith('/snap/')))throw Error('URL checkout Sandbox tidak valid.');return row}
+function checkout(row){if(!row.checkoutUrl)return row;const u=new URL(row.checkoutUrl);if(u.username||u.password||u.port||u.protocol!=='https:'||!(row.provider==='duitku'&&((row.environment==='production'&&u.hostname==='app-prod.duitku.com')||(row.environment==='sandbox'&&u.hostname==='app-sandbox.duitku.com'))&&u.pathname==='/redirect_checkout'||row.provider==='midtrans'&&row.environment==='sandbox'&&u.hostname==='app.sandbox.midtrans.com'&&u.pathname.startsWith('/snap/')))throw Error('URL checkout tidak valid.');return row}
 export function createCenterLicense(root,{centerUrl=null,allowLocalHttp=false,now=Date.now,timeoutMs=10000}={}){
  const legacy=createLicenseStore(root,{now}),legacyId=legacy.status().installationId,dir=join(root,'license-v2-state'),keyPath=join(root,'license-center-public.pem'),identity=join(dir,'license-installation.id'),tokenPath=join(dir,'license.token'),credential=join(dir,'license-client.token');
  let client=null,busy=false,endpoint=null;

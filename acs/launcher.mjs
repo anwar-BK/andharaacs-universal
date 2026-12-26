@@ -16,8 +16,8 @@ else{
  const access=parsePanelAccess(process.env);
  // Fresh installs use the official public issuer by default. Existing .env installs remain untouched.
  const centerUrl=process.env.ACS_LICENSE_CENTER_URL||OFFICIAL_CENTER;
- if(centerUrl===OFFICIAL_CENTER)installOfficialKey(root);
- const activation=createSetupActivation(root,{centerUrl,allowLocalHttp:process.env.ACS_LICENSE_LAB_HTTP==='1'});
+ let verifiedIssuer=false;const ensureKey=async()=>{if(!verifiedIssuer){await installOfficialKey(root);verifiedIssuer=true}};
+ const activation=createSetupActivation(root,{centerUrl,allowLocalHttp:process.env.ACS_LICENSE_LAB_HTTP==='1',ensureKey:centerUrl===OFFICIAL_CENTER?ensureKey:null});
  const {server,token}=createSetupServer({root,access,activation,onComplete(s){s.close(()=>start().catch(e=>{console.error('Panel gagal dimulai setelah setup:',e.message);process.exitCode=1;}));s.closeIdleConnections();}});
  server.listen(port,access.host,()=>{
   console.log('AndharaACS RC11 Setup: http://127.0.0.1:'+port+'/setup');

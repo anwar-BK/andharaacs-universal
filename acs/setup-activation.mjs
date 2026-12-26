@@ -10,13 +10,14 @@ function readPrivate(path){
  const st=lstatSync(path);if(!st.isFile()||st.isSymbolicLink()||st.size>4096||(st.mode&0o077))throw Error('State setup lisensi tidak valid.');
  return JSON.parse(readFileSync(path,'utf8'));
 }
-export function createSetupActivation(root,{centerUrl,allowLocalHttp=false,timeoutMs=4000}={}){
+export function createSetupActivation(root,{centerUrl,allowLocalHttp=false,timeoutMs=4000,ensureKey=null}={}){
  const u=new URL(centerUrl);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||allowLocalHttp&&u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))throw Error('License Center wajib HTTPS; HTTP hanya loopback lab.');
  const endpoint=u.origin,keyPath=join(root,'license-center-public.pem'),path=join(root,'license-setup.pending.json');
  const store=createCenterLicense(root,{centerUrl:endpoint,allowLocalHttp,timeoutMs});
  function read(){try{const v=readPrivate(path);if(!hex(v.installationId)||!hex(v.code)||!hex(v.secret)||v.endpoint!==endpoint)throw Error('State setup lisensi tidak valid.');return v}catch(e){if(e.code==='ENOENT')return null;throw e}}
  function pending(){const existing=read();if(existing)return existing;const v={installationId:store.status().installationId,code:nonce(),secret:nonce(),endpoint};const tmp=path+'.'+nonce();try{writeFileSync(tmp,JSON.stringify(v),{flag:'wx',mode:0o600});linkSync(tmp,path)}finally{try{unlinkSync(tmp)}catch(e){if(e.code!=='ENOENT')throw e}}return v}
  async function request(route,v){
+  if(ensureKey)await ensureKey();
   const options={redirect:'error',cache:'no-store',signal:AbortSignal.timeout(timeoutMs)};
   const keyStat=lstatSync(keyPath);if(!keyStat.isFile()||keyStat.isSymbolicLink()||keyStat.size>4096)throw Error('Kunci publik pusat tidak valid.');
   const expected=keyFingerprint(readFileSync(keyPath,'utf8'));const key=await fetch(endpoint+'/api/v1/public-key',options);

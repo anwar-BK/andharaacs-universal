@@ -1,0 +1,13 @@
+ANDHARAACS Universal V5.7 — License Center 1.0 production integration
+27 December 2026
+Production endpoints from official Duitku POP/API reference verified:
+https://docs.duitku.com/pop/id/
+https://docs.duitku.com/api/id/
+194 panel tests passed, 0 failures; 3 HTTP wizard integration tests passed
+against an isolated production-mode License Center and mock Duitku.
+Production migration/invoice/credential-validation integration test passed:
+separate issuer, no Sandbox accounts/invoices/grants, read-only channel check,
+HMAC-SHA256 V2 and status verification, rejected forged callback and wrong amount,
+duplicate callback did not create another grant.
+No real charge, production credential, physical deployment or full browser test
+was performed. New setup requires the official production HTTPS endpoint.

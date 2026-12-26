@@ -1,0 +1,14 @@
+ANDHARAACS Universal V5.7 — License Center RC7 LAB
+27 Desember 2026
+Basis: main 5b2e3fa957f18037763f4eb839b8e0417d91eb26 (Easy Install R1).
+Panel: 194 tests, 194 pass, 0 fail, 0 skip (Node 24).
+Integration: 3 tests, 3 pass, 0 fail, 0 skip against local RC7 License Center copy,
+temporary SQLite, fresh Ed25519 key and simulated gateway:
+- claim isolation, 30-day trial, signed activation, restart
+- QRIS checkout, duplicate invoice/callback, invalid settlement rejected, unlock setup
+- expired setup links and disabled endpoint.
+Official public key read from HTTPS endpoint on 27 Dec 2026;
+Ed25519 SPKI SHA256: 47a165f6a7d3d11a872a68e5632393659c6ec3d1d0960d0fb401d855c194b319.
+The operator tested a real Duitku Sandbox checkout separately and observed paid.
+No production charge, no deployment to existing ACS hosts, no physical STB install,
+and no full real browser-to-wizard payment run performed for this commit.

@@ -2,7 +2,14 @@
 
 AndharaACS adalah panel NOC untuk manajemen dan monitoring perangkat ONT melalui GenieACS/TR-069, dikembangkan oleh ANDHARA.
 
-**Status: Release Candidate untuk LAB/pengujian, bukan rilis produksi.** Jangan gunakan untuk mengganti ACS pelanggan yang sedang berjalan. Belum dilakukan instalasi fisik di seluruh target RAM atau pengujian seluruh model ONT. Publikasi ini menyediakan source panel dan installer untuk evaluasi; mekanisme lisensi komersial tetap aktif. Infrastruktur License Center produksi dan aktivasi trial publik terpusat belum tersedia. Hubungi operator ANDHARA untuk aktivasi evaluasi. Source pusat lisensi/alat penerbit tidak dipublikasikan.
+**Status: Release Candidate untuk LAB/pengujian, bukan rilis produksi.** Jangan gunakan untuk mengganti ACS pelanggan yang sedang berjalan. Belum dilakukan instalasi fisik di seluruh target RAM atau pengujian seluruh model ONT. Publikasi ini menyediakan source panel dan installer untuk evaluasi; mekanisme lisensi komersial tetap aktif. License Center RC7 LAB tersedia untuk trial 30 hari dan simulasi pembayaran QRIS Duitku. Pembayaran produksi belum diaktifkan. Source pusat lisensi/alat penerbit tidak dipublikasikan.
+
+### Aktivasi dari setup
+
+Instalasi baru otomatis menggunakan License Center resmi (https://license.billing-wifi.my.id) dengan kunci publik Ed25519 yang dipin. Klik **Mulai aktivasi**, buka pilihan trial / QRIS, login atau daftar akun ANDHARA, hubungkan instalasi, lalu pilih trial gratis 30 hari atau paket yang tersedia. Untuk pembayaran, gunakan simulator Duitku Sandbox (bukan aplikasi uang nyata). Wizard memeriksa aktivasi secara berkala dan membuka tombol selesai setelah lisensi bertanda tangan terverifikasi. Tidak perlu menyalin ID atau token.
+
+Setelah setup, buka **Lisensi** dari panel untuk memperpanjang paket melalui Duitku. Pembayaran tervalidasi akan tersinkron ke panel, termasuk saat lisensi kedaluwarsa. Instalasi yang sudah mempunyai konfigurasi tidak dipaksa mengulang wizard dan state lisensi lama tidak dihapus. License Center masih LAB; jangan gunakan untuk pembayaran produksi.
+
 
 [Lihat screenshot AndharaACS](#preview-andharaacs) · [Panduan instalasi](#instalasi)
 
@@ -129,7 +136,7 @@ Pilihan PPPoE, IP Static, DHCP, Bridge serta VLAN dan port binding pada perangka
 bash verify.sh
 ```
 
-Source panel memiliki 193 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
+Source panel memiliki 194 pengujian otomatis, termasuk simulasi NBI dan preflight installer. Pengujian internal License Center tidak termasuk pada repo publik. Lihat [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
 
 Public preview ini bukan jaminan dukungan produksi. Ketentuan distribusi komersial belum ditetapkan; dependency pihak ketiga tetap mengikuti lisensi masing-masing. Tidak terdapat database pelanggan, private key, kredensial gateway, atau state lisensi produksi dalam paket.
 
@@ -172,5 +179,5 @@ Wizard tidak memerlukan CIDR; Summon dan Ping mengikuti IP manajemen ONT terdaft
 - Full Access R1 tetap menjadi default: semua jaringan ONT terdaftar yang valid, bukan input alamat bebas. Ping installer menguji socket ICMP akun non-root dan memperbaiki range overflow LXC `65534 65534` hanya jika grup tersebut juga tidak bisa membuka socket. Range valid yang dipakai akun lain tidak diperluas/ditimpa secara otomatis. Jika kernel membatasi penulisan sysctl, Ping dapat tetap memerlukan konfigurasi host.
 - Nama pelanggan dapat dimuat/disimpan melalui HTTP pada jaringan admin tepercaya tanpa mandatory HTTPS dari browser; autentikasi admin database tetap berlaku. HTTPS tetap dianjurkan dan HTTP tidak boleh diekspos ke Internet. Aturan perlindungan kredensial tidak diubah. Nama lama dari sistem lain tidak diimpor otomatis.
 - AutoCR Full tetap otomatis bila mesin baru dan lisensi aktif. Panel Only tidak mengubah kredensial ONT existing secara otomatis; AutoCR bersifat opsional (review khusus hanya bila ingin menyalakan otomasi kredensial). Tidak diperlukan untuk Summon.
-- Aktivasi lisensi tetap mengikuti License Center. Pembayaran end-to-end publik belum tersedia sampai endpoint HTTPS, kunci publik penerbit yang benar dan gateway produksi dipersiapkan.
+- Aktivasi lisensi tetap mengikuti License Center. Trial dan pembayaran QRIS sudah tersedia melalui License Center RC7 LAB; transaksi produksi belum diaktifkan.
 - Updater instalasi panel Full Access R1: `acs/tools/upgrade-andhara-easy-install-r1.sh`. Backup dan rollback panel; tidak merestart GenieACS atau ONT, dan tidak mengubah file lisensi, database atau konfigurasi engine.

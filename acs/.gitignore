@@ -26,3 +26,7 @@ device-management-review.json.tmp-*
 # AutoCR local state; never distribute customer IDs or task fingerprints.
 auto-cr-state.json
 auto-cr-state.json.tmp-*
+
+# Private device onboarding state.
+license-setup.pending.json
+license-setup.pending.json.*

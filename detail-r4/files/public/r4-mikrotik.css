@@ -1,0 +1,47 @@
+/* Scoped to the dashboard's MikroTik pilot. */
+#root [data-andhara-mt-open] > :not([data-andhara-mt-tabs]):not([data-andhara-mt-panel]):not(#andhara-update-view){display:none!important}
+#root .mk-tabs,#root .mk-detail-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 15px;padding:5px;border:1px solid #d2e3e1;border-radius:16px;width:fit-content;background:#ffffffa8}
+#root .mk-tab{border-radius:11px;padding:9px 15px;color:#315963;background:transparent;cursor:pointer;font-size:13px;font-weight:650;border:0}
+#root .mk-tab-active{background:#087d79;color:#fff!important}
+#root .mk-panel{--mk-bg:#fff;--mk-border:#d4e5e3;--mk-ink:#163540;--mk-muted:#607a82;color:var(--mk-ink);display:flex;flex-direction:column;gap:15px;font-size:14px}
+.dark #root .mk-panel{--mk-bg:#16272e;--mk-border:#314c53;--mk-ink:#e7f5f5;--mk-muted:#9eb9bf}
+.dark #root .mk-tabs,.dark #root .mk-detail-tabs{background:#20343b;border-color:#314c53}.dark #root .mk-tab:not(.mk-tab-active){color:#c1d8dd}
+#root .mk-heading,#root .mk-router-title,#root .mk-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#root .mk-heading h2{font-size:23px;font-weight:750;margin:0}
+#root .mk-panel h3{font-size:16px;font-weight:700;margin:0}
+#root .mk-panel p{margin:3px 0;overflow-wrap:anywhere}
+#root .mk-muted{font-size:12px;color:var(--mk-muted)}
+#root .mk-card{background:var(--mk-bg);border:1px solid var(--mk-border);border-radius:17px;padding:17px;box-shadow:0 2px 7px #0a3e3d08;min-width:0}
+#root .mk-summary,#root .mk-router-grid{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#root .mk-router-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+#root .mk-metric{display:flex;flex-direction:column;gap:4px}
+#root .mk-metric strong{font-size:26px;font-weight:750}
+#root .mk-router{display:flex;flex-direction:column;gap:12px}
+#root .mk-selected{border-color:#0d9488;box-shadow:0 0 0 1px #0d9488}
+#root .mk-router-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#root .mk-router-metrics>div{display:flex;flex-direction:column;gap:3px}
+#root .mk-router-metrics strong{font-size:16px}
+#root .mk-pill{background:#e5e7eb;color:#475569;border-radius:999px;padding:4px 8px;font-size:11px;white-space:nowrap;font-weight:700}
+#root .mk-pill.mk-ok{background:#dcfce7;color:#166534}#root .mk-pill.mk-warn{background:#fef3c7;color:#92400e}
+#root .mk-button{border:1px solid #087d79;background:#087d79;color:#fff;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:650;cursor:pointer}
+#root .mk-button.mk-outline{border-color:var(--mk-border);background:var(--mk-bg);color:var(--mk-ink)}
+#root .mk-button:disabled{opacity:.55;cursor:not-allowed}
+#root .mk-form{display:flex;flex-direction:column;gap:14px}
+#root .mk-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#root .mk-form label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:650}
+#root .mk-form .mk-check{flex-direction:row;align-items:center;font-weight:400}
+#root .mk-panel input:not([type=checkbox]),#root .mk-panel select,#root .mk-panel textarea{border:1px solid var(--mk-border);border-radius:10px;background:var(--mk-bg);color:var(--mk-ink);padding:9px 10px;min-width:0}
+#root .mk-notice{background:#fef3c7;color:#92400e;padding:10px 13px;border-radius:10px;font-size:13px}
+#root .mk-detail{display:flex;flex-direction:column;gap:12px}
+#root .mk-table-wrap{overflow:auto;max-height:450px;margin:10px 0}
+#root .mk-table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+#root .mk-table th,#root .mk-table td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--mk-border)}
+#root .mk-table th{position:sticky;top:0;background:var(--mk-bg);font-weight:700}
+#root .mk-table td:last-child{white-space:normal;min-width:85px;overflow-wrap:anywhere}
+#root .mk-graph{padding:12px 0}
+#root .mk-graph-meta{display:flex;align-items:center;gap:15px;flex-wrap:wrap;font-size:13px}
+#root .mk-rx{color:#079d87;font-weight:700}#root .mk-tx{color:#2563eb;font-weight:700}
+#root .mk-graph canvas{width:100%;height:180px;margin:10px 0}
+#root .mk-panel [hidden]{display:none!important}
+@media(max-width:850px){#root .mk-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#root .mk-form-grid{grid-template-columns:1fr}#root .mk-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#root .mk-panel .mk-heading{align-items:flex-start}#root .mk-tabs{width:100%}#root .mk-tab{flex:1;padding:8px}}

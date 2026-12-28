@@ -1,3 +1,4 @@
+import {installMikrotikMonitor} from './andhara-r4-mikrotik.mjs';
 import {engine, normalizeNbi, trustedConnection} from './universal-engine.mjs';
 import {reviewedAuth} from './zak-v542-monitor.mjs';
 
@@ -127,4 +128,5 @@ export function installLanLayer3(app,auth,{tryLock,unlock,adminCheck,configuredN
   finally{if(method==='post')unlock()}
  });
  mount('get','status','');mount('post','refresh','/refresh');mount('post','set','/set');
+ installMikrotikMonitor(app,auth,{adminCheck,enabled:()=>licenseActive()});
 }

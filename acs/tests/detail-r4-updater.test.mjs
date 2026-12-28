@@ -27,7 +27,7 @@ test('R4 signature requires separate workflow identity with no insecure fallback
 test('R4 LAN module retains the preset gate and only writes selected Huawei LAN port',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'r4-lan-'));
  try{
-  for(const p of ['andhara-r4-engine.mjs','andhara-r4-lan-layer3.mjs'])fs.copyFileSync(new URL('../../detail-r4/files/'+p,import.meta.url),path.join(dir,p));
+  for(const p of ['andhara-r4-engine.mjs','andhara-r4-lan-layer3.mjs','andhara-r4-mikrotik.mjs'])fs.copyFileSync(new URL('../../detail-r4/files/'+p,import.meta.url),path.join(dir,p));
   // Existing legacy monitor is not distributed. Simulate its reviewedAuth result.
   fs.writeFileSync(path.join(dir,'zak-v542-monitor.mjs'),'export const reviewedAuth=p=>p.length===0;');
   // Synthetic validation fixture uses RFC 5737 documentation addresses only.

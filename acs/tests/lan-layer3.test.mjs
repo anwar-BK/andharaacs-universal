@@ -90,7 +90,7 @@ test('Summon target query excludes unrelated and expired tasks; active mutation 
 test('LAN routes require verified admin and reject portal tokens before any NBI request',async()=>{
  const routes={};const app={get:(p,_,f)=>routes['GET '+p]=f,post:(p,_,f)=>routes['POST '+p]=f};
  installLanLayer3(app,()=>{},{tryLock:()=>true,unlock:()=>{},adminCheck:async()=>false,configuredNbi:async()=>{throw Error('must not call')},licenseActive:()=>true});
- assert.equal(Object.keys(routes).length,3);
+ assert.equal(Object.keys(routes).filter(k=>k.includes('/api/andhara-lan/')).length,3);
  for(const user of [{role:'viewer',userId:1},{role:'admin',portal:true,userId:1},{role:'admin',userId:1}]){
   let status;const res={set(){},status(c){status=c;return this},json(){return this}};
   await routes['POST /api/andhara-lan/:id/set']({user,params:{id},body:change(1,false,true),is:()=>true},res);assert.equal(status,403);

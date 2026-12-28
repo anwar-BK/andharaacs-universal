@@ -28,3 +28,14 @@ API (8728) is unencrypted and must only be used on a trusted management network.
 These are signed deltas for the previous compatible versions, Universal
 RC12.4 and existing internal Detail R4.1.3. Updating the panel does not change
 GenieACS, MikroTik configuration, existing ONT data or licensing.
+
+## Universal RC12.6
+
+Port API can be entered manually (1–65535). The initial values are 8728 for
+API and 8729 for API SSL; select the transport that matches RouterOS. For an
+existing router, choose **Lihat detail → Edit koneksi**, enter the new port
+and password, then **Uji koneksi & simpan**. The previous connection settings
+are preserved if the test fails. Editing only changes the local monitoring
+configuration, never the router configuration. Existing Detail R4.1.4
+installations must complete their prior update before a new Detail R4 delta
+is published.

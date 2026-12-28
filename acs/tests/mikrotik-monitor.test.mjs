@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {once} from 'node:events';
-import {ApiClient,encodeLength,decodeLength,encodeSentence,validateRouter,createRouterStore,bitRate,createMonitor,installMikrotikMonitor} from '../andhara-r4-mikrotik.mjs';
+import {connectRouter,encodeLength,decodeLength,encodeSentence,validateRouter,createRouterStore,bitRate,createMonitor,installMikrotikMonitor} from '../andhara-r4-mikrotik.mjs';
 const valid={name:'Documentation router',host:'192.0.2.45',user:'monitoring',password:'synthetic-password',transport:'api',trustedNetwork:true};
 test('RouterOS framing roundtrip and bounded word sizes',()=>{
  for(const n of [0,1,127,128,1000,16383,16384,65536]){const b=encodeLength(n);assert.deepEqual(decodeLength(b),{n,size:b.length});if(b.length>1)assert.equal(decodeLength(b.subarray(0,b.length-1)),null)}
@@ -30,19 +30,24 @@ test('real TCP fixture: fragmented API frames, read-only command allowlist, trap
   });
  });
  server.listen(0,'127.0.0.1');await once(server,'listening');
- const socket=net.createConnection(server.address().port,'127.0.0.1');const client=new ApiClient(socket);
+ let client;
  try{
-  await once(socket,'connect');await client.login('test-user','test-pass');
+  client=await connectRouter({host:'127.0.0.1',port:server.address().port,transport:'api',user:'test-user'},'test-pass');
+  assert.deepEqual(received[0],['/login','=name=test-user','=password=test-pass']);
   const rows=await client.read('/system/resource/print',['cpu-load','board-name']);assert.equal(rows[0]['cpu-load'],'12');
   await assert.rejects(client.command('/system/reboot'),/tidak tersedia/);assert.equal(received.length,2);
   await assert.rejects(client.read('/log/print',['message']),/tidak didukung/);
   assert.equal((await client.read('/system/resource/print',['cpu-load']))[0]['cpu-load'],'12');
   assert.deepEqual(received[1],['/system/resource/print','=.proplist=cpu-load,board-name']);
- }finally{client.stop();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}
+ }finally{client?.stop();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}
 });
-test('input validation: only numeric IPv4 management targets and known API ports',()=>{
+test('input validation: only numeric IPv4 management targets and valid standard or custom API ports',()=>{
  assert.equal(validateRouter(valid,{local:[]}).config.port,8728);
  assert.equal(validateRouter({...valid,transport:'api-ssl',trustedNetwork:false},{local:[]}).config.port,8729);
+ assert.equal(validateRouter({...valid,port:'18728'},{local:[]}).config.port,18728);
+ assert.equal(validateRouter({...valid,transport:'api-ssl',trustedNetwork:false,port:18729},{local:[]}).config.port,18729);
+ for(const port of [1,65535])assert.equal(validateRouter({...valid,port},{local:[]}).config.port,port);
+ for(const port of ['',0,65536,-1,1.5,'12.5','0x1',true,null,NaN])assert.throws(()=>validateRouter({...valid,port},{local:[]}),/Port API/);
  for(const host of ['127.0.0.1','169.254.169.254','0.0.0.0','224.0.0.1','http://192.0.2.45','::1','router.example.test'])assert.throws(()=>validateRouter({...valid,host},{local:[]}));
  assert.throws(()=>validateRouter(valid,{local:[valid.host]}));
  assert.throws(()=>validateRouter({...valid,trustedNetwork:false},{local:[]}));
@@ -92,21 +97,33 @@ test('mock router: add, summaries, details, backoff, bounded read-only calls, no
   now+=30000;cpu='88';calls=[];await m.tick();
   assert.equal(calls.length,1);assert.equal(m.get(row.id).snapshot.throttled,true);
   now+=60000;failed=true;await m.tick();assert.equal(m.get(row.id).snapshot.state,'unreachable');
-  m.remove(row.id);assert.equal(m.list().length,0);
+  await assert.rejects(m.edit(row.id,{...valid,port:'18728'}),/offline/);
+  assert.equal(m.get(row.id).port,8728);
+  failed=false;
+  const changed=await m.edit(row.id,{...valid,port:'18728'});
+  assert.equal(changed.id,row.id);assert.equal(changed.port,18728);assert.equal(m.list().length,1);
+  assert.ok(!JSON.stringify(changed).includes(valid.password));
+  assert.equal(createRouterStore(dir).list()[0].port,18728);
+  const other=await m.add({...valid,port:18729});
+  await assert.rejects(m.edit(row.id,{...valid,port:18729}),/sudah terdaftar/);
+  assert.equal(m.get(row.id).port,18728);
+  m.remove(other.id);m.remove(row.id);assert.equal(m.list().length,0);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('server endpoints reject non-admin and portal tokens and never pass credentials in response',async()=>{
  const routes={};const app={get:(p,_,fn)=>routes['GET '+p]=fn,post:(p,_,fn)=>routes['POST '+p]=fn};let calls=0;
- const service={list:()=>{calls++;return []},get:()=>({}),add:()=>({}),remove:()=>{},tick:async()=>{}};
+ const service={list:()=>{calls++;return []},get:()=>({}),add:()=>({}),edit:(id,body)=>{assert.equal(id,'fixture');assert.equal(body.port,18728);return {id,port:body.port}},remove:()=>{},tick:async()=>{}};
  installMikrotikMonitor(app,()=>{},{adminCheck:async id=>id===1,service,start:false});
- assert.equal(Object.keys(routes).length,4);
+ assert.equal(Object.keys(routes).length,5);
  for(const user of [{role:'viewer',userId:1},{role:'admin',portal:true,userId:1},{role:'admin',userId:2}]){
   let status;const res={set(){},status(c){status=c;return this},json(){return this}};
   await routes['GET /api/andhara-mikrotik/routers']({user},res);assert.equal(status,403);
+  status=0;await routes['POST /api/andhara-mikrotik/routers/:id/edit']({user},res);assert.equal(status,403);
  }
  assert.equal(calls,0);
  const res={set(){},json(d){assert.deepEqual(d,{success:true,routers:[]})}};
  await routes['GET /api/andhara-mikrotik/routers']({user:{role:'admin',userId:1}},res);assert.equal(calls,1);
+ await routes['POST /api/andhara-mikrotik/routers/:id/edit']({user:{role:'admin',userId:1},is:()=>true,params:{id:'fixture'},body:{port:18728}},{set(){},json(d){assert.deepEqual(d,{success:true,router:{id:'fixture',port:18728}})}});
 });
 test('both update channels use identical monitoring code and allowed extension paths',async()=>{
  const {sourceAllowed:universal}=await import('../updater/protocol.mjs'),{sourceAllowed:r4}=await import('../../detail-r4/protocol.mjs');
@@ -121,5 +138,7 @@ test('dashboard monitoring UI uses native outlet, bounded API methods and safe t
  assert.ok(ui.includes('Monitoring ONT'));assert.ok(ui.includes('Monitoring MikroTik'));assert.ok(ui.includes('max-w-(--breakpoint-2xl)'));
  assert.ok(ui.includes('e.textContent=String(text)'));assert.ok(ui.includes('data-mk=\"save\"'));
  assert.ok(ui.includes('Uji koneksi &amp; simpan'));assert.ok(css.includes('[data-andhara-mt-open]'));
+ assert.ok(ui.includes('name="port" type="number" min="1" max="65535"'));
+ assert.ok(ui.includes('Edit koneksi'));assert.ok(ui.includes("'/edit'"));
  assert.ok(!ui.includes('localStorage.setItem'));
 });

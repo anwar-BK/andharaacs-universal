@@ -96,9 +96,11 @@ export class ApiClient{
  }
  read(command,fields,extra=[]){return this.command(command,['=.proplist='+fields.join(','),...extra]).then(d=>d.rows)}
 }
-async function connectRouter(config,password){
+export async function connectRouter(config,password){
  const secure=config.transport==='api-ssl';
- const socket=secure?tls.connect({host:config.host,port:8729,rejectUnauthorized:true,...(config.ca?{ca:config.ca}:{})}):net.createConnection({host:config.host,port:8728});
+ const port=config.port;
+ if(!Number.isInteger(port)||port<1||port>65535)throw fail('Port API tidak valid.');
+ const socket=secure?tls.connect({host:config.host,port,rejectUnauthorized:true,...(config.ca?{ca:config.ca}:{})}):net.createConnection({host:config.host,port});
  const client=new ApiClient(socket);
  try{
   await new Promise((resolve,reject)=>{
@@ -121,11 +123,15 @@ export function validateRouter(input,{local=Object.values(os.networkInterfaces()
  if(!net.isIPv4(host))throw fail('Gunakan alamat IPv4 MikroTik.');
  const [a,b,c,d]=host.split('.').map(Number);
  if(a===0||a===127||a>=224||(a===169&&b===254)||local.includes(host)||d===255&&c===255)throw fail('Alamat tujuan tidak diizinkan.');
- if(!['api','api-ssl'].includes(transport))throw fail('Pilih API 8728 atau API SSL 8729.');
+ if(!['api','api-ssl'].includes(transport))throw fail('Pilih API atau API SSL.');
+ const rawPort=input.port===undefined?(transport==='api-ssl'?8729:8728):input.port;
+ if(typeof rawPort!=='number'&&(typeof rawPort!=='string'||!/^\d{1,5}$/.test(rawPort)))throw fail('Port API harus berupa angka 1–65535.');
+ const port=Number(rawPort);
+ if(!Number.isInteger(port)||port<1||port>65535)throw fail('Port API harus berupa angka 1–65535.');
  if(transport==='api'&&input.trustedNetwork!==true)throw fail('API biasa hanya boleh digunakan pada jaringan manajemen tepercaya.');
  let ca='';
  if(transport==='api-ssl'&&input.ca){if(typeof input.ca!=='string'||input.ca.length>12000)throw fail('Sertifikat CA tidak valid.');try{new X509Certificate(input.ca);ca=input.ca}catch{throw fail('Sertifikat CA tidak valid.');}}
- return {config:{name,host,user,transport,ca,port:transport==='api-ssl'?8729:8728},password};
+ return {config:{name,host,user,transport,ca,port},password};
 }
 function secureFile(f){
  const st=fs.lstatSync(f);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||(st.mode&0o077)!==0||st.size>256*1024)throw fail('Penyimpanan monitoring tidak aman.',500);
@@ -145,7 +151,7 @@ export function createRouterStore(dir){
   try{
    if(!fs.existsSync(dir))return [];
    secureDir();const rows=JSON.parse(secureFile(configFile).toString('utf8'));
-   if(!Array.isArray(rows)||rows.length>MAX_ROUTERS||rows.some(r=>!ID.test(r?.id||'')||!r.secret||!['api','api-ssl'].includes(r.transport)||!net.isIPv4(r.host)))throw fail('Konfigurasi monitoring tidak valid.',500);
+   if(!Array.isArray(rows)||rows.length>MAX_ROUTERS||rows.some(r=>!ID.test(r?.id||'')||!r.secret||!['api','api-ssl'].includes(r.transport)||!net.isIPv4(r.host)||!Number.isInteger(r.port)||r.port<1||r.port>65535))throw fail('Konfigurasi monitoring tidak valid.',500);
    return rows;
   }catch(e){if(e.code==='ENOENT')return [];throw e}
  }
@@ -224,30 +230,37 @@ export function createMonitor({dir=path.join(path.dirname(fileURLToPath(import.m
    due.set(r.id,now()+FAIL_PERIOD);
   }finally{busy=false}
  }
- async function add(input){
+ async function saveRouter(input,id=null){
   if(busy||writeBusy)throw fail('Monitoring sedang membaca router. Coba kembali sebentar.',429);
   if(!enabled())throw fail('Monitoring belum tersedia.',403);
   const {config,password}=validate(input);
-  const rows=store.list();if(rows.length>=MAX_ROUTERS)throw fail('Maksimal '+MAX_ROUTERS+' router pada versi uji.');
-  if(rows.some(r=>r.host===config.host&&r.port===config.port))throw fail('Router ini sudah terdaftar.',409);
+  const rows=store.list(),old=id===null?null:rows.find(r=>r.id===id);
+  if(id!==null&&(!ID.test(id)||!old))throw fail('Router tidak ditemukan.',404);
+  if(!old&&rows.length>=MAX_ROUTERS)throw fail('Maksimal '+MAX_ROUTERS+' router pada versi uji.');
+  if(rows.some(r=>r.id!==id&&r.host===config.host&&r.port===config.port))throw fail('Router ini sudah terdaftar.',409);
+  // Preserve a stored private CA only when the host and TLS mode are unchanged.
+  if(old?.host===config.host&&old.transport==='api-ssl'&&config.transport==='api-ssl'&&!config.ca)config.ca=old.ca||'';
   writeBusy=true;
   let client;
   try{
    client=await connect(config,password);
    const res=await client.read('/system/resource/print',['board-name','version','uptime','cpu-load','total-memory','free-memory']);
    if(!res.length)throw fail('Login berhasil tetapi akses baca resource ditolak.',502);
-   const id=randomUUID(),r={...config,id,secret:store.seal(password,id)};
-   store.save([...rows,r]);cache.set(id,{state:'online',resource:resource(res[0]),at:now()});due.set(id,0);
+   const routerId=old?.id||randomUUID(),r={...config,id:routerId,secret:store.seal(password,routerId)};
+   // Only replace stored data after the new endpoint and credentials pass the read test.
+   store.save(old?rows.map(x=>x.id===id?r:x):[...rows,r]);cache.set(routerId,{state:'online',resource:resource(res[0]),at:now()});due.set(routerId,0);
    return snapshot(r);
   }finally{client?.stop();writeBusy=false}
  }
+ const add=input=>saveRouter(input);
+ const edit=(id,input)=>saveRouter(input,id);
  function remove(id){
   if(!ID.test(id))throw fail('Router tidak valid.');
   if(busy||writeBusy)throw fail('Monitoring sedang membaca router. Coba lagi.',429);
   const list=store.list();if(!list.some(r=>r.id===id))throw fail('Router tidak ditemukan.',404);
   store.save(list.filter(r=>r.id!==id));cache.delete(id);due.delete(id);
  }
- return {list:()=>store.list().map(snapshot),get:id=>{const r=store.list().find(r=>r.id===id);if(!r)throw fail('Router tidak ditemukan.',404);return snapshot(r)},add,remove,tick};
+ return {list:()=>store.list().map(snapshot),get:id=>{const r=store.list().find(r=>r.id===id);if(!r)throw fail('Router tidak ditemukan.',404);return snapshot(r)},add,edit,remove,tick};
 }
 export function installMikrotikMonitor(app,auth,{adminCheck,enabled=()=>true,service=createMonitor({enabled}),start=true}){
  const handler=(method,route,action)=>app[method]('/api/andhara-mikrotik'+route,auth,async(req,res)=>{
@@ -261,6 +274,7 @@ export function installMikrotikMonitor(app,auth,{adminCheck,enabled=()=>true,ser
  handler('get','/routers',()=>({routers:service.list().map(r=>{const s=r.snapshot;return {...r,snapshot:{state:s.state,at:s.at,resource:s.resource,throttled:s.throttled,pppoe:s.pppoe?{count:s.pppoe.count}:null,hotspot:s.hotspot?{count:s.hotspot.count}:null}}})}));
  handler('get','/routers/:id',req=>({router:service.get(req.params.id)}));
  handler('post','/routers',async req=>({router:await service.add(req.body)}));
+ handler('post','/routers/:id/edit',async req=>({router:await service.edit(req.params.id,req.body)}));
  handler('post','/routers/:id/remove',req=>{service.remove(req.params.id);return {}});
  if(start){const timer=setInterval(()=>{void service.tick().catch(()=>{})},5000);timer.unref?.()}
  return service;

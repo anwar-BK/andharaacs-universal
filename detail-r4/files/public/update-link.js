@@ -21,7 +21,7 @@
   const css=document.createElement('link');css.rel='stylesheet';css.href='/update.css?v='+encodeURIComponent(versioned?pageBuild:'auto-reload-1');document.head.append(css);
   if(document.documentElement){
     const extension=document.createElement('script');
-    extension.src='/r4-mikrotik-ui.js?v='+encodeURIComponent(versioned?pageBuild:'mikrotik-pilot-1');
+    extension.src='/r4-mikrotik-ui.js?v='+encodeURIComponent(versioned?pageBuild:'mikrotik-pilot-2');
     document.head.append(extension);
   }
   let session='',status=null,allowed=false,checking=false,submitting=false,waiting=false,error='',last=0,view=null,outlet=null,scheduled=false,initialVersion='',requestedVersion='',reloading=false;

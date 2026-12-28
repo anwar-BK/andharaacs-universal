@@ -42,20 +42,34 @@
   const n=el('div','mk-panel');n.dataset.andharaMtPanel='1';
   n.innerHTML='<div class="mk-heading"><div><h2>Monitoring MikroTik</h2><p class="mk-muted">API baca saja · Resource dan interface setiap ±30 detik.</p></div><div class="mk-actions"><button type="button" class="mk-button mk-outline" data-mk="refresh">Muat ulang</button><button type="button" class="mk-button" data-mk="add">+ Tambah router</button></div></div>'+
    '<p data-mk="notice" class="mk-notice" role="status" hidden></p>'+
-   '<form class="mk-card mk-form" data-mk="form" hidden><h3>Tambah MikroTik</h3><div class="mk-form-grid"><label>Nama router<input name="name" maxlength="70" required placeholder="Core Router"></label><label>IP MikroTik<input name="host" required placeholder="Alamat IPv4" inputmode="decimal"></label><label>Username API<input name="user" maxlength="80" required autocomplete="off" placeholder="monitoring"></label><label>Password API<input name="password" type="password" required maxlength="256" autocomplete="new-password"></label><label>Koneksi<select name="transport"><option value="api">API · TCP 8728</option><option value="api-ssl">API SSL · TCP 8729</option></select></label></div>'+
+   '<form class="mk-card mk-form" data-mk="form" hidden><h3 data-mk="form-title">Tambah MikroTik</h3><div class="mk-form-grid"><label>Nama router<input name="name" maxlength="70" required placeholder="Core Router"></label><label>IP MikroTik<input name="host" required placeholder="Alamat IPv4" inputmode="decimal"></label><label>Username API<input name="user" maxlength="80" required autocomplete="off" placeholder="monitoring"></label><label>Password API<input name="password" type="password" required maxlength="256" autocomplete="new-password"></label><label>Koneksi<select name="transport"><option value="api">API</option><option value="api-ssl">API SSL</option></select></label><label>Port API<input name="port" type="number" min="1" max="65535" step="1" value="8728" required inputmode="numeric"></label></div>'+
    '<label class="mk-check" data-mk="trust"><input type="checkbox" name="trustedNetwork" required> Saya menggunakan jaringan manajemen tepercaya (API biasa tidak terenkripsi).</label><label data-mk="ca" hidden>Sertifikat CA (opsional untuk CA privat)<textarea name="ca" rows="3" maxlength="12000" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label><p class="mk-muted">Gunakan akun RouterOS khusus read + api. Jangan gunakan akun admin penuh atau membuka API ke internet.</p><div class="mk-actions"><button type="submit" class="mk-button" data-mk="save">Uji koneksi &amp; simpan</button><button type="button" class="mk-button mk-outline" data-mk="cancel">Batal</button></div></form>'+
    '<div data-mk="stats" class="mk-summary"></div><div data-mk="routers" class="mk-router-grid"></div>'+
-   '<section data-mk="detail" class="mk-card mk-detail" hidden><div class="mk-heading"><div><h3 data-mk="title"></h3><p class="mk-muted" data-mk="time"></p></div><button type="button" class="mk-button mk-outline" data-mk="remove">Hapus router</button></div><div class="mk-detail-tabs" data-mk="detail-tabs"></div><div data-mk="filters" class="mk-actions" hidden><input data-mk="query" placeholder="Cari data…" aria-label="Cari data"><select data-mk="topic" aria-label="Kategori log"><option value="">Semua kategori</option><option>pppoe</option><option>interface</option><option>system</option><option>warning</option><option>error</option><option>hotspot</option></select></div><div data-mk="content"></div></section>';
+   '<section data-mk="detail" class="mk-card mk-detail" hidden><div class="mk-heading"><div><h3 data-mk="title"></h3><p class="mk-muted" data-mk="time"></p></div><div class="mk-actions"><button type="button" class="mk-button mk-outline" data-mk="edit">Edit koneksi</button><button type="button" class="mk-button mk-outline" data-mk="remove">Hapus router</button></div></div><div class="mk-detail-tabs" data-mk="detail-tabs"></div><div data-mk="filters" class="mk-actions" hidden><input data-mk="query" placeholder="Cari data…" aria-label="Cari data"><select data-mk="topic" aria-label="Kategori log"><option value="">Semua kategori</option><option>pppoe</option><option>interface</option><option>system</option><option>warning</option><option>error</option><option>hotspot</option></select></div><div data-mk="content"></div></section>';
   const q=k=>$('[data-mk="'+k+'"]',n),form=q('form');
-  q('refresh').onclick=()=>refresh(true);q('add').onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)form.elements.name.focus()};
-  q('cancel').onclick=()=>{if(!mutating){form.reset();toggleTransport();form.hidden=true}};
-  function toggleTransport(){const secure=form.elements.transport.value==='api-ssl';q('ca').hidden=!secure;q('trust').hidden=secure;form.elements.trustedNetwork.required=!secure}
-  form.elements.transport.onchange=toggleTransport;toggleTransport();
+  let editingId='',previousTransport='api';
+  function toggleTransport(changePort=false){
+   const secure=form.elements.transport.value==='api-ssl';
+   if(changePort&&(!form.elements.port.value||Number(form.elements.port.value)===(previousTransport==='api-ssl'?8729:8728)))form.elements.port.value=secure?8729:8728;
+   previousTransport=form.elements.transport.value;
+   q('ca').hidden=!secure;q('trust').hidden=secure;form.elements.trustedNetwork.required=!secure;
+  }
+  function clearForm(){editingId='';form.reset();previousTransport='api';toggleTransport();text(q('form-title'),'Tambah MikroTik')}
+  function showForm(r=null){
+   if(mutating)return;clearForm();error='';form.hidden=false;
+   if(r){editingId=r.id;text(q('form-title'),'Edit koneksi MikroTik');for(const field of ['name','host','user','transport','port'])form.elements[field].value=r[field]??'';toggleTransport();form.elements.password.placeholder='Masukkan kembali password API'}
+   else form.elements.password.placeholder='';
+   form.scrollIntoView({behavior:'smooth',block:'nearest'});form.elements.name.focus();
+  }
+  q('refresh').onclick=()=>refresh(true);q('add').onclick=()=>showForm();
+  q('edit').onclick=()=>{const r=list.find(x=>x.id===selected);if(r)showForm(r)};
+  q('cancel').onclick=()=>{if(!mutating){clearForm();form.hidden=true}};
+  form.elements.transport.onchange=()=>toggleTransport(true);toggleTransport();
   form.onsubmit=async e=>{
    e.preventDefault();if(mutating)return;
    const data=Object.fromEntries(new FormData(form));data.trustedNetwork=form.elements.trustedNetwork.checked;
    mutating=true;error='';let saved=false;q('save').disabled=true;text(q('save'),'Menguji koneksi…');
-   try{const r=await api('routers',data,16000);saved=true;selected=r.router.id;section='interfaces';interfaceId='';form.reset();toggleTransport();form.hidden=true;last=0}
+   try{const r=await api(editingId?'routers/'+encodeURIComponent(editingId)+'/edit':'routers',data,16000);saved=true;selected=r.router.id;section='interfaces';interfaceId='';clearForm();form.hidden=true;last=0}
    catch(e){error=e.message}
    finally{form.elements.password.value='';mutating=false;q('save').disabled=false;text(q('save'),'Uji koneksi & simpan');render();if(saved)await refresh(true)}
   };
@@ -72,7 +86,7 @@
   const online=list.filter(r=>r.snapshot?.state==='online').length,failed=list.filter(r=>r.snapshot?.state==='unreachable').length;
   q('stats').replaceChildren(metric('Router terdaftar',list.length),metric('API online',online),metric('API tidak terjangkau',failed));
   const cards=[];
-  for(const r of list){const s=r.snapshot||{},c=el('div','mk-card mk-router'),top=el('div','mk-router-title'),info=el('div');info.append(el('h3','',r.name),el('p','mk-muted',r.host+' · '+(s.resource?.model||'RouterOS')));top.append(info,statusPill(s));c.append(top);
+  for(const r of list){const s=r.snapshot||{},c=el('div','mk-card mk-router'),top=el('div','mk-router-title'),info=el('div');info.append(el('h3','',r.name),el('p','mk-muted',r.host+':'+r.port+' · '+(s.resource?.model||'RouterOS')));top.append(info,statusPill(s));c.append(top);
    const m=el('div','mk-router-metrics');
    for(const [label,value] of [['CPU',num(s.resource?.cpu,'%')],['RAM',num(s.resource?.ram,'%')],['PPPoE',num(s.pppoe?.count)],['Hotspot',num(s.hotspot?.count)]]){const cell=el('div');cell.append(el('span','mk-muted',label),el('strong','',value));m.append(cell)}c.append(m,el('p','mk-muted','Data: '+fmtTime(s.at)+(s.throttled?' · Pemantauan diperlambat karena CPU tinggi':'')),button(selected===r.id?'Router dipilih':'Lihat detail',()=>{selected=r.id;detail=null;section='interfaces';interfaceId='';query='';topic='';render();void refresh(true)},'mk-button mk-outline'));
    if(selected===r.id)c.classList.add('mk-selected');cards.push(c);
@@ -102,7 +116,7 @@
   if(!panel)return;const q=k=>$('[data-mk="'+k+'"]',panel),visible=!!selected;q('detail').hidden=!visible;
   if(!visible)return;const r=detail?.id===selected?detail:list.find(x=>x.id===selected);if(!r)return;
   const s=r.snapshot||{},content=q('content'),parts=[];
-  text(q('title'),r.name);text(q('time'),state(s)+' · Data '+fmtTime(s.at)+' · Detail '+fmtTime(s.detailsAt));
+  text(q('title'),r.name);text(q('time'),state(s)+' · '+r.host+':'+r.port+' · Data '+fmtTime(s.at)+' · Detail '+fmtTime(s.detailsAt));
   for(const b of q('detail-tabs').children)b.classList.toggle('mk-tab-active',b.dataset.mkSection===section);
   q('filters').hidden=!['pppoe','hotspot','logs'].includes(section);q('topic').hidden=section!=='logs';
   if(s.throttled)parts.push(el('p','mk-notice','CPU router ≥80%: daftar detail dan trafik ditunda. Data sebelumnya mungkin lama.'));

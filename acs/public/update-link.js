@@ -1,11 +1,25 @@
 'use strict';
 // Presentation-only extension for the existing panel. The update broker and LAN actions remain unchanged.
-(()=>{
-  const HASH='#andhara-update', API='/api/andhara-update/', POLL=10*60*1000;
+(function boot(skipVersionedLoad=false){
+  const HASH='#andhara-update', API='/api/andhara-update/', POLL=60*1000;
+  const buildPattern=/^(?:v5\.7\.0-rc\.\d+\.\d+|detail-r4\.\d+\.\d+)$/;
+  const buildKey='andhara-ui-build';
+  // The old index has a fixed script URL. After a successful update, the
+  // version-aware loader requests a fresh URL instead of relying on that cache.
+  const pageBuild=new URLSearchParams(location.search||'').get('andhara-build')||sessionStorage.getItem(buildKey)||'';
+  const versioned=buildPattern.test(pageBuild);
+  const scriptBuild=document.currentScript?.src?new URL(document.currentScript.src,location.href).searchParams.get('build'):'';
+  if(versioned&&!skipVersionedLoad&&scriptBuild!==pageBuild){
+    const fresh=document.createElement('script');
+    fresh.src='/update-link.js?build='+encodeURIComponent(pageBuild);
+    fresh.onerror=()=>boot(true);
+    document.head.append(fresh);
+    return;
+  }
   const runningPhases=new Set(['queued','checking','prepared','applying','restarting','rolling-back']);
   const token=()=>sessionStorage.getItem('auth_token')||'';
-  const css=document.createElement('link');css.rel='stylesheet';css.href='/update.css?v=lan-switch-1';document.head.append(css);
-  let session='',status=null,allowed=false,checking=false,submitting=false,waiting=false,error='',last=0,view=null,outlet=null,scheduled=false,initialVersion='';
+  const css=document.createElement('link');css.rel='stylesheet';css.href='/update.css?v='+encodeURIComponent(versioned?pageBuild:'auto-reload-1');document.head.append(css);
+  let session='',status=null,allowed=false,checking=false,submitting=false,waiting=false,error='',last=0,view=null,outlet=null,scheduled=false,initialVersion='',requestedVersion='',reloading=false;
   const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
   const running=()=>waiting||submitting||runningPhases.has(status?.job?.phase);
   const opened=()=>location.hash===HASH&&allowed&&!!token();
@@ -17,7 +31,7 @@
     const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d','M20 11a8 8 0 0 0-14-5L3 9m0 0V3m0 6h6m-5 4a8 8 0 0 0 14 5l3-3m0 0v6m0-6h-6');svg.append(p);return svg;
   }
   function resetSession(t){
-    session=t;status=null;allowed=false;waiting=false;submitting=false;error='';last=0;initialVersion='';
+    session=t;status=null;allowed=false;waiting=false;submitting=false;error='';last=0;initialVersion='';requestedVersion='';reloading=false;
   }
   async function api(path,options,t){
     const r=await fetch(API+path,{...options,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000)});
@@ -27,7 +41,7 @@
   }
   async function check(force=false){
     const t=token();if(t!==session)resetSession(t);
-    if(!t||checking||submitting)return;
+    if(!t||checking||submitting||reloading)return;
     checking=true;last=Date.now();render();sync();
     try{
       const d=await api('status'+(force?'?check=1':''),{},t);
@@ -35,6 +49,8 @@
       if(typeof d.current!=='string')throw Error('Status versi tidak valid.');
       status=d;allowed=true;error='';if(!initialVersion)initialVersion=d.current;
       if(waiting&&d.job&&d.job.phase!=='idle')waiting=false;
+      if(d.job?.phase==='failed')requestedVersion='';
+      if(shouldReload(d,requestedVersion,opened()))void reloadDashboard(d.current);
     }catch(e){
       if(t!==token())return;
       if(e.auth&&!running()){allowed=false;status=null}
@@ -48,11 +64,47 @@
     submitting=true;error='';render();sync();
     try{
       await api('install',{method:'POST',body:JSON.stringify({version:release.version})},t);
-      if(t!==token())return;waiting=true;
+      if(t!==token())return;waiting=true;requestedVersion=release.version;
       // Do not mistake a previous completed task for this new request.
       status={...status,job:{phase:'queued',message:'Pembaruan dijadwalkan. Jangan matikan server.'}};
     }catch(e){if(t===token())error=e.message}
     finally{submitting=false;render();sync();if(t===token()&&waiting)setTimeout(()=>check(),1200)}
+  }
+  function shouldReload(d,requested,inUpdateView){
+    // Never reload for an old success, a failed/rolled-back job, or just a
+    // version-file change during restart. Only reload the initiating view.
+    return !!requested&&inUpdateView&&buildPattern.test(requested)&&d?.current===requested&&d?.job?.phase==='success'&&(!d.job.version||d.job.version===requested);
+  }
+  async function refreshShellCache(version){
+    // Refresh the same-origin HTML and its static entrypoints before navigation.
+    // No external URLs, APIs, credentials, or ONT requests are included.
+    const put=new URL('/',location.origin);put.searchParams.set('andhara-build',version);
+    const r=await fetch(put.href,{cache:'reload',signal:AbortSignal.timeout(7000)});
+    if(!r.ok)return;
+    const parsed=new DOMParser().parseFromString(await r.text(),'text/html');
+    const urls=new Set();
+    for(const e of parsed.querySelectorAll('script[src],link[rel="stylesheet"][href],link[rel="modulepreload"][href]')){
+      try{
+        const u=new URL(e.getAttribute('src')||e.getAttribute('href'),location.origin);
+        if(u.origin===location.origin&&/^\/(?:assets\/)?[A-Za-z0-9_.-]+\.(?:js|mjs|css)$/.test(u.pathname)&&u.pathname!=='/update-link.js')urls.add(u.href);
+      }catch{}
+    }
+    await Promise.allSettled([...urls].slice(0,16).map(async url=>{
+      const response=await fetch(url,{cache:'reload',signal:AbortSignal.timeout(7000)});
+      if(response.ok)await response.arrayBuffer();
+    }));
+  }
+  async function reloadDashboard(version){
+    if(reloading||!buildPattern.test(version||''))return;
+    const t=token();reloading=true;render();
+    try{sessionStorage.setItem(buildKey,version)}catch{}
+    try{await refreshShellCache(version)}catch{}
+    if(t!==token()){reloading=false;return}
+    const url=new URL(location.href);
+    url.searchParams.set('andhara-build',version);
+    url.hash=HASH;
+    // Replace rather than add a stale page to browser history.
+    location.replace(url.href);
   }
   function makeView(){
     const v=el('div','andhara-update-view');v.id='andhara-update-view';
@@ -63,7 +115,7 @@
     '<section class="au-card" data-au="release" hidden><h2 class="au-section-title">Pembaruan tersedia</h2><h3 data-au="version"></h3><p data-au="notes" class="au-notes"></p><a data-au="details" target="_blank" rel="noopener noreferrer">Lihat detail di GitHub</a><p class="au-callout">Panel akan dimulai ulang sementara. Jangan matikan server selama proses pembaruan.</p><button type="button" data-au="install" class="au-button">Perbarui sekarang</button></section>';
     v.querySelector('[data-au=check]').onclick=()=>check(true);
     v.querySelector('[data-au=install]').onclick=install;
-    v.querySelector('[data-au=reload]').onclick=()=>location.reload();
+    v.querySelector('[data-au=reload]').onclick=()=>reloadDashboard(status?.current);
     return v;
   }
   function render(){
@@ -71,16 +123,16 @@
     const q=k=>view.querySelector('[data-au="'+k+'"]'),d=status,r=d?.available,j=d?.job,busy=running();
     setText(q('current'),pretty(d?.current));setText(q('latest'),d?.error||!d?.enabled?'—':pretty(r?.version||d?.current));
     setText(q('channel'),d?.current?.startsWith('detail-r4.')?'Detail R4':d?'Universal':'');
-    const label=busy?'Sedang memperbarui':error||d?.error?'Periksa koneksi':!d?'Memeriksa':!d.enabled?'Belum aktif':r?'Versi baru tersedia':'Sudah terbaru';
+    const label=reloading?'Memuat ulang dashboard':busy?'Sedang memperbarui':error||d?.error?'Periksa koneksi':!d?'Memeriksa':!d.enabled?'Belum aktif':r?'Versi baru tersedia':'Sudah terbaru';
     setText(q('pill'),label);q('pill').dataset.kind=r&&!busy?'new':busy?'busy':(error||d?.error||!d?.enabled)?'warn':'ok';
-    setText(q('notice'),error||(!d?'Memeriksa versi…':!d.enabled?'Update Manager belum diaktifkan.':busy?'Pembaruan sedang diproses.':d.error|| (r?'Versi baru tersedia. Anda dapat memasangnya dari halaman ini.':'Aplikasi sudah menggunakan versi terbaru yang tersedia.')));
-    q('check').disabled=checking||busy;setText(q('check'),checking?'Memeriksa…':'Cek pembaruan');
+    setText(q('notice'),reloading?'Pembaruan berhasil. Dashboard akan dimuat ulang otomatis…':error||(!d?'Memeriksa versi…':!d.enabled?'Update Manager belum diaktifkan.':busy?'Pembaruan sedang diproses.':d.error|| (r?'Versi baru tersedia. Anda dapat memasangnya dari halaman ini.':'Aplikasi sudah menggunakan versi terbaru yang tersedia.')));
+    q('check').disabled=checking||busy||reloading;setText(q('check'),checking?'Memeriksa…':'Cek pembaruan');
     q('job').hidden=!j||j.phase==='idle';setText(q('progress'),j?.message||'');setText(q('when'),j?.time||'');
     q('release').hidden=!r||busy||!d?.enabled;setText(q('version'),pretty(r?.version));setText(q('notes'),r?.notes||'');
     // The only permitted external destination is the GitHub release returned by the server.
     const a=q('details');let safe=false;try{const u=new URL(r?.url||'');safe=u.origin==='https://github.com'&&u.pathname.startsWith('/anwar-BK/andharaacs-universal/releases/tag/');if(safe)a.href=u.href}catch{}if(!safe)a.removeAttribute('href');a.hidden=!safe;
-    q('install').disabled=busy||checking;
-    q('reload').hidden=!(j?.phase==='success'&&d?.current!==initialVersion&&!busy);
+    q('install').disabled=busy||checking||reloading;
+    q('reload').hidden=reloading||!(j?.phase==='success'&&d?.current!==initialVersion&&!busy);
   }
   function findOutlet(){
     const root=document.getElementById('root');
@@ -199,7 +251,7 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token()&&(Date.now()-last>=POLL||!allowed))void check(true)});
   setInterval(()=>{
     if(session!==token()){resetSession(token());sync()}
-    if(!token()||document.hidden&&!running())return;
+    if(!token()||reloading||document.hidden&&!running())return;
     if(running())void check();
     else if(Date.now()-last>=(allowed?POLL:30000))void check(true);
   },3000);

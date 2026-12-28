@@ -27,15 +27,26 @@
 #andhara-update-view .au-notes{white-space:pre-wrap}
 #andhara-update-view a{color:var(--au-accent);font-weight:650;text-decoration:underline}
 #andhara-update-view [hidden],#root aside [data-andhara-update-menu] [hidden]{display:none!important}
-#root [data-andhara-lan] [data-lan-grid]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+#root [data-andhara-lan] [data-lan-grid]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #root [data-andhara-lan] [data-lan-grid] > *{margin:0}
 #root [data-andhara-lan] [data-lan-grid] > :not([data-lan-port]){grid-column:1/-1}
-#root [data-andhara-lan] [data-lan-port]{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px;border-radius:14px}
-#root [data-andhara-lan] [data-lan-port] > :first-child > :first-child{font-size:15px;font-weight:700}
-#root [data-andhara-lan] [data-lan-port] > :last-child{justify-content:space-between;gap:8px}
+#root [data-andhara-lan] [data-lan-port]{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:16px 10px;border-radius:14px;min-width:0}
+#root [data-andhara-lan] [data-lan-port] > :first-child > :first-child{font-size:15px;font-weight:700;margin-bottom:4px}
+#root [data-andhara-lan] [data-lan-port] > :last-child{justify-content:center;gap:8px;max-width:100%}
 #root [data-andhara-lan] [data-lan-mode]{border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}
-#root [data-andhara-lan] [data-lan-mode=router]{background:#dcfce7;color:#166534}
-#root [data-andhara-lan] [data-lan-mode=bridge]{background:#dbeafe;color:#1e40af}
+#root [data-andhara-lan] [data-lan-mode=on]{background:#dcfce7;color:#166534}
+#root [data-andhara-lan] [data-lan-mode=off]{background:#e5e7eb;color:#475569}
 #root [data-andhara-lan] [data-lan-mode=unknown]{background:#e5e7eb;color:#4b5563}
-#root [data-andhara-lan] [data-lan-port] button{font-size:12px;white-space:nowrap}
+#root [data-andhara-lan] [data-lan-has-switch=true] [data-lan-mode]{display:none!important}
+#root [data-andhara-lan] [data-lan-has-switch=false] button{display:none!important}
+#root [data-andhara-lan] button[data-lan-switch]{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:76px;min-height:58px;padding:4px 8px;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:12px;font-size:12px;font-weight:750;line-height:1.4;color:#64748b!important;cursor:pointer}
+#root [data-andhara-lan] button[data-lan-switch]::before{content:'';display:block;width:50px;height:28px;border-radius:999px;background:radial-gradient(circle at 14px 14px,#fff 0 10px,transparent 10.5px),#94a3b8;box-shadow:inset 0 1px 3px #0002;transition:background-color .15s}
+#root [data-andhara-lan] button[data-lan-switch=on]{color:#087c58!important}
+#root [data-andhara-lan] button[data-lan-switch=on]::before{background:radial-gradient(circle at 36px 14px,#fff 0 10px,transparent 10.5px),#059669}
+#root [data-andhara-lan] button[data-lan-switch]:focus-visible{outline:2px solid #0d9488;outline-offset:3px}
+#root [data-andhara-lan] button[data-lan-switch]:disabled{opacity:.55;cursor:not-allowed}
+.dark #root [data-andhara-lan] button[data-lan-switch=on]{color:#6ee7b7!important}
+.dark #root [data-andhara-lan] button[data-lan-switch=off]{color:#cbd5e1!important}
+@media(max-width:1000px){#root [data-andhara-lan] [data-lan-grid]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){#root [data-andhara-lan] [data-lan-grid]{grid-template-columns:1fr}}
 @media(max-width:640px){#andhara-update-view .au-grid{grid-template-columns:1fr}#andhara-update-view .au-card{padding:17px}#andhara-update-view h1{font-size:21px}#andhara-update-view .au-heading .au-button{width:100%}}

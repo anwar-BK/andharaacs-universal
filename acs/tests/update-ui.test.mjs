@@ -25,9 +25,51 @@ test('LAN labels preserve text node identity and only the Huawei LAN confirmatio
  assert.equal(element.childNodes[0],node);assert.equal(node.nodeValue,'Router');
  sandbox.window.confirm('Ubah LAN 3 ke Layer 2? Koneksi perangkat di port ini bisa terputus. Lanjutkan?');
  sandbox.window.confirm('Layer 2 settings?');
- assert.deepEqual(messages,['Ubah LAN 3 ke Bridge? Koneksi perangkat di port ini bisa terputus. Lanjutkan?','Layer 2 settings?']);
+ assert.deepEqual(messages,['Ubah LAN 3 ke OFF (mode Bridge)? Koneksi perangkat di port ini bisa terputus. Lanjutkan?','Layer 2 settings?']);
  assert.equal(ui.pretty('detail-r4.1.1'),'Detail R4.1.1');
  assert.equal(ui.pretty('v5.7.0-rc.12.2'),'V5.7 RC12.2');
+});
+// Minimal React-like element fixture; original click, disabled and text nodes are preserved.
+function element(tag,value='',children=[]){
+ const text={nodeType:3,nodeValue:value},attributes={};
+ return {tagName:tag,children,childNodes:[text],dataset:{},attributes,
+   get firstElementChild(){return this.children[0]},get textContent(){return text.nodeValue},
+   setAttribute(k,v){attributes[k]=String(v)},removeAttribute(k){delete attributes[k]},
+   querySelectorAll(selector){return selector==='button'?children.filter(c=>c.tagName==='BUTTON'):[]},
+   setText(v){text.nodeValue=v}
+ };
+}
+test('LAN switches reflect verified ONT mode, keep native actions, and handle busy and read-only states',()=>{
+ const {sandbox,ui}=harness();
+ const h=element('H2','Port LAN · Layer 3 Huawei');
+ h.nextElementSibling=element('P','Mode per port dari parameter ONT, bukan status kabel.');
+ function port(n,mode,writable=true){
+   const badge=element('SPAN',mode),button=element('BUTTON',mode==='Layer 3'?'Ubah ke Layer 2':'Ubah ke Layer 3');
+   const click=()=>n;button.onclick=click;
+   const actions=element('DIV','',writable?[badge,button]:[badge,element('SPAN','Hanya baca')]);
+   const row=element('DIV','',[element('DIV','',[element('DIV','LAN '+n)]),actions]);
+   return {row,actions,badge,button,click};
+ }
+ const on=port(1,'Layer 3'),off=port(2,'Layer 2'),unknown=port(3,'Belum terbaca',false),readOnly=port(4,'Layer 2',false);
+ const body=element('DIV','',[on.row,off.row,unknown.row,readOnly.row]);
+ const card=element('SECTION','',[element('DIV'),body]);h.closest=()=>card;
+ sandbox.document.querySelectorAll=()=>[h];
+ ui.polishLan();
+ assert.equal(h.textContent,'Open Port LAN Huawei');
+ assert.equal(on.button.dataset.lanSwitch,'on');assert.equal(on.button.textContent,'ON');
+ assert.equal(on.button.attributes.role,'switch');assert.equal(on.button.attributes['aria-checked'],'true');assert.equal(on.button.onclick,on.click);
+ assert.equal(off.button.dataset.lanSwitch,'off');assert.equal(off.button.textContent,'OFF');
+ assert.equal(off.button.attributes['aria-checked'],'false');
+ assert.equal(unknown.badge.textContent,'Belum terbaca');assert.equal(unknown.row.dataset.lanHasSwitch,'false');
+ assert.equal(readOnly.badge.textContent,'OFF');assert.equal(readOnly.row.dataset.lanHasSwitch,'false');
+ // A pending write does not change the confirmed state before the server responds.
+ on.button.disabled=true;on.button.setText('Memproses…');ui.polishLan();
+ assert.equal(on.button.textContent,'Memproses…');assert.equal(on.button.attributes['aria-checked'],'true');assert.equal(on.button.disabled,true);
+ on.badge.setText('Layer 2');on.button.setText('Ubah ke Layer 3');on.button.disabled=false;ui.polishLan();
+ assert.equal(on.button.textContent,'OFF');assert.equal(on.button.attributes['aria-checked'],'false');assert.equal(on.button.onclick,on.click);
+ // Re-running the decoration is idempotent and cannot flip the switch.
+ ui.polishLan();assert.equal(on.button.textContent,'OFF');assert.equal(on.badge.textContent,'OFF');
+ assert.equal(on.button.attributes['aria-checked'],'false');
 });
 test('update checks, authenticated install, and completion use the existing API',async()=>{
  const {ui,requests,setReply}=harness();

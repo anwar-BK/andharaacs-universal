@@ -4,7 +4,7 @@
   const HASH='#andhara-update', API='/api/andhara-update/', POLL=10*60*1000;
   const runningPhases=new Set(['queued','checking','prepared','applying','restarting','rolling-back']);
   const token=()=>sessionStorage.getItem('auth_token')||'';
-  const css=document.createElement('link');css.rel='stylesheet';css.href='/update.css?v=integrated-1';document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href='/update.css?v=lan-switch-1';document.head.append(css);
   let session='',status=null,allowed=false,checking=false,submitting=false,waiting=false,error='',last=0,view=null,outlet=null,scheduled=false,initialVersion='';
   const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
   const running=()=>waiting||submitting||runningPhases.has(status?.job?.phase);
@@ -116,13 +116,18 @@
     if(!e||from===to)return;
     for(const n of e.childNodes)if(n.nodeType===Node.TEXT_NODE&&n.nodeValue===from)n.nodeValue=to;
   }
+  // Style the original React action as a switch; do not replace its click handler
+  // or bypass the server's verification, expected-value check, or busy/disabled state.
   function polishLan(){
     for(const h of document.querySelectorAll('#root section h2')){
-      if(h.textContent!=='Port LAN · Layer 3 Huawei'&&h.textContent!=='Port LAN Huawei')continue;
+      if(!['Port LAN · Layer 3 Huawei','Port LAN Huawei','Open Port LAN Huawei'].includes(h.textContent))continue;
       const card=h.closest('section');if(!card)continue;
       card.dataset.andharaLan='1';
-      replaceText(h,'Port LAN · Layer 3 Huawei','Port LAN Huawei');
-      replaceText(h.nextElementSibling,'Mode per port dari parameter ONT, bukan status kabel.','Router: mode routing ONT. Bridge: mode penerusan koneksi. Pengaturan WAN menentukan hasilnya; ini bukan status kabel.');
+      replaceText(h,'Port LAN · Layer 3 Huawei','Open Port LAN Huawei');
+      replaceText(h,'Port LAN Huawei','Open Port LAN Huawei');
+      const subtitle='ON = dicentang pada modem (mode Router). OFF = tidak dicentang (mode Bridge). Bukan status kabel atau sakelar port fisik.';
+      replaceText(h.nextElementSibling,'Mode per port dari parameter ONT, bukan status kabel.',subtitle);
+      replaceText(h.nextElementSibling,'Router: mode routing ONT. Bridge: mode penerusan koneksi. Pengaturan WAN menentukan hasilnya; ini bukan status kabel.',subtitle);
       const body=card.children[1];if(!body)continue;body.dataset.lanGrid='1';
       for(const row of body.children){
         const name=row.firstElementChild?.firstElementChild;
@@ -130,10 +135,27 @@
         row.dataset.lanPort='1';
         const actions=row.children[1];if(!actions)continue;
         const badge=actions.firstElementChild;
-        replaceText(badge,'Layer 3','Router');replaceText(badge,'Layer 2','Bridge');
-        if(badge?.tagName==='SPAN')badge.dataset.lanMode=badge.textContent==='Router'?'router':badge.textContent==='Bridge'?'bridge':'unknown';
-        for(const b of actions.querySelectorAll('button')){
-          replaceText(b,'Ubah ke Layer 2','Ubah ke Bridge');replaceText(b,'Ubah ke Layer 3','Ubah ke Router');
+        if(badge?.tagName!=='SPAN')continue;
+        const mode=['Layer 3','Router','ON'].includes(badge.textContent)?'on':['Layer 2','Bridge','OFF'].includes(badge.textContent)?'off':'unknown';
+        const known=mode!=='unknown',on=mode==='on';
+        if(known)replaceText(badge,badge.textContent,on?'ON':'OFF');
+        badge.dataset.lanMode=mode;
+        const buttons=actions.querySelectorAll('button');
+        row.dataset.lanHasSwitch=String(known&&buttons.length>0);
+        for(const b of buttons){
+          if(!known){
+            delete b.dataset.lanSwitch; b.removeAttribute('role');b.removeAttribute('aria-checked');b.removeAttribute('aria-label');
+            continue;
+          }
+          b.dataset.lanSwitch=mode;
+          // Value comes exclusively from the last verified/read ONT parameter.
+          // Keep "Memproses…" visible and let React own the native disabled state.
+          if(['Ubah ke Layer 2','Ubah ke Layer 3','Ubah ke Bridge','Ubah ke Router','ON','OFF'].includes(b.textContent))
+            replaceText(b,b.textContent,on?'ON':'OFF');
+          b.setAttribute('role','switch');
+          b.setAttribute('aria-checked',String(on));
+          b.setAttribute('aria-label',name.textContent+' mode Router');
+          b.title=on?'Ubah ke OFF (mode Bridge)':'Ubah ke ON (mode Router)';
         }
       }
       for(const b of card.children[0]?.querySelectorAll('button')||[]){
@@ -142,7 +164,7 @@
     }
   }
   const nativeConfirm=window.confirm.bind(window);
-  window.confirm=message=>nativeConfirm(typeof message==='string'&&/^Ubah LAN \d+ ke Layer [23]\? Koneksi perangkat di port ini bisa terputus\. Lanjutkan\?$/.test(message)?message.replace('Layer 3','Router').replace('Layer 2','Bridge'):message);
+  window.confirm=message=>nativeConfirm(typeof message==='string'&&/^Ubah LAN \d+ ke Layer [23]\? Koneksi perangkat di port ini bisa terputus\. Lanjutkan\?$/.test(message)?message.replace('Layer 3','ON (mode Router)').replace('Layer 2','OFF (mode Bridge)'):message);
   function sync(){
     if(session!==token())resetSession(token());
     for(const nav of document.querySelectorAll('#root aside nav')){

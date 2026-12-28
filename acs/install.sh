@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RC11 LAB installer. Never modifies an existing GenieACS installation.
+# RC12 LAB installer. Never modifies an existing GenieACS installation.
 set -Eeuo pipefail
 umask 077
 SRC=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -15,7 +15,7 @@ PROJECT=andharaacs-v57-lab
 UNIT=/etc/systemd/system/$SERVICE.service
 MODE=auto; PORT=2997; BIND=127.0.0.1; PANEL_ACCESS=lan; PANEL_CIDRS=; PING_CIDRS=; PLAN=0; PROFILE=auto; LEGACY=0; PANEL_HEAP=0
 usage(){ cat <<'HELP'
-AndharaACS Universal RC11 — LAB ONLY
+AndharaACS Universal RC12 — LAB ONLY
 Usage: sudo bash install.sh [--mode auto|local|external|full] [--panel-port 2997] [--panel-access lan|loopback] [--panel-cidrs CIDR,CIDR] [--ping-cidrs CIDR,CIDR] [--cwmp-bind 127.0.0.1] [--plan]
   auto: read-only detect local NBI; otherwise suggest external in web wizard.
   local/external: install panel only; existing engine remains untouched.
@@ -212,7 +212,7 @@ panel_ping_env='';if [[ -n $PING_CIDRS ]];then panel_ping_env="Environment=ACS_P
 panel_node_env=''; if ((PANEL_HEAP)); then panel_node_env="Environment=NODE_OPTIONS=--max-old-space-size=$PANEL_HEAP"; fi
 cat > "$UNIT" <<UNIT
 [Unit]
-Description=AndharaACS Universal V5.7 RC11 LAB panel
+Description=AndharaACS Universal V5.7 RC12 LAB panel
 After=network-online.target
 Wants=network-online.target
 [Service]
@@ -244,7 +244,7 @@ ready=0; for ((i=0;i<20;i++)); do
  if "$NODE" -e 'fetch("http://127.0.0.1:"+process.argv[1]+"/setup",{signal:AbortSignal.timeout(1500)}).then(async r=>{if(!r.ok||!(await r.text()).includes("Hubungkan GenieACS"))process.exit(1)}).catch(()=>process.exit(1))' "$PORT"; then ready=1; break; fi; sleep 1; done
 ((ready)) || die 'wizard belum merespons; periksa journalctl'
 if [[ $MODE == full ]]; then echo "Full profile: $RESOLVED_PROFILE — MongoDB $MONGO_KIND"; fi
-echo "RC11 LAB: mode $MODE; wizard http://127.0.0.1:$PORT/setup"
+echo "RC12 LAB: mode $MODE; wizard http://127.0.0.1:$PORT/setup"
 # Print the single-use token only to the interactive administrator, not automation logs.
 if [[ -t 1 ]]; then
  invocation=$(systemctl show "$SERVICE.service" -p InvocationID --value || true)

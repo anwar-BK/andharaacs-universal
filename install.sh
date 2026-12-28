@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ANDHARAACS Universal RC11: one entrypoint, two fully provisioned installation modes.
+# ANDHARAACS Universal RC12: one entrypoint, two fully provisioned installation modes.
 # Run on a new Linux server/VM; never upgrades or removes an existing ACS.
 set -Eeuo pipefail
 umask 022
@@ -10,7 +10,7 @@ CORE="$ROOT/acs/install.sh"
 MODE=''; PORT=2997; CWMP=''; ACCESS=lan; EXTRA=''; PING_CIDRS=''; PLAN=0; PROFILE=auto; LEGACY=0
 help(){
  cat <<'HELP'
-AndharaACS Universal V5.7 RC11 (kandidat LAB)
+AndharaACS Universal V5.7 RC12 (kandidat LAB)
   sudo bash install.sh                   # otomatis Panel Only jika GenieACS lokal terdeteksi
   sudo bash install.sh --mode full       # auto pilih IP CWMP jika satu IP LAN
   sudo bash install.sh --mode panel-only # hanya panel, tanpa Docker/engine baru
@@ -51,7 +51,7 @@ if [[ -z $MODE ]]; then
   MODE=panel-only
   echo 'GenieACS lokal terdeteksi. Memasang Panel Only otomatis; engine dan ONT existing tidak diubah.'
  elif [[ -t 0 ]]; then
-  printf '\n==========================================\n  ANDHARAACS UNIVERSAL — V5.7 RC11\n==========================================\n  1. Full Installation (STB 1 GB / Server 2 GB; otomatis)\n  2. Panel Only (GenieACS existing)\n  0. Batal\n'
+  printf '\n==========================================\n  ANDHARAACS UNIVERSAL — V5.7 RC12\n==========================================\n  1. Full Installation (STB 1 GB / Server 2 GB; otomatis)\n  2. Panel Only (GenieACS existing)\n  0. Batal\n'
   read -r -p 'Pilih mode [1/2/0]: ' choice
   case $choice in 1) MODE=full;; 2) MODE=panel-only;; 0) exit 0;; *) die 'Pilihan tidak valid.';; esac
  else
@@ -95,7 +95,7 @@ RUNTIME=/opt/andharaacs-runtime/node22
 command -v flock >/dev/null || die 'flock tidak tersedia; pastikan menggunakan instalasi Linux standar.'
 exec 8>/run/lock/andharaacs-v57-bootstrap.lock
 flock -n 8 || die 'Ada installer ANDHARAACS lain berjalan.'
-for p in "$APP" "$ENGINE" "/etc/systemd/system/$SERVICE"; do [[ ! -e $p && ! -L $p ]] || die "Instalasi sudah ada ($p); tidak ditimpa. RC11 bukan updater."; done
+for p in "$APP" "$ENGINE" "/etc/systemd/system/$SERVICE"; do [[ ! -e $p && ! -L $p ]] || die "Instalasi sudah ada ($p); tidak ditimpa. RC12 bukan updater."; done
 ! getent passwd "$ACCOUNT" >/dev/null || die 'Akun service sudah ada; periksa instalasi sebelumnya.'
 [[ $(systemctl show "$SERVICE" -p LoadState --value) == not-found ]] || die 'Service ANDHARAACS sudah terdaftar.'
 early_ports(){

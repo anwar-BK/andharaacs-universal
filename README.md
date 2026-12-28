@@ -1,8 +1,20 @@
-# AndharaACS Universal V5.7 RC11 — Public Preview
+# AndharaACS Universal V5.7 RC12 — Public Preview
 
 AndharaACS adalah panel NOC untuk manajemen dan monitoring perangkat ONT melalui GenieACS/TR-069, dikembangkan oleh ANDHARA.
 
 **Status: Release Candidate untuk LAB/pengujian, bukan rilis produksi.** Jangan gunakan untuk mengganti ACS pelanggan yang sedang berjalan. Belum dilakukan instalasi fisik di seluruh target RAM atau pengujian seluruh model ONT. Publikasi ini menyediakan source panel dan installer untuk evaluasi; mekanisme lisensi komersial tetap aktif. Integrasi License Center produksi mendukung trial 30 hari dan QRIS Duitku; transaksi hanya tersedia setelah operator mengaktifkan merchant produksi. Source pusat lisensi/alat penerbit tidak dipublikasikan.
+
+### Upgrade RC11 yang sudah terpasang (tanpa instal ulang)
+
+RC12 menambahkan **Port LAN · Layer 3 Huawei** di Detail perangkat. Mode dan kemampuan tulis dibaca dari parameter asli ONT. Segarkan LAN hanya membaca tabel Ethernet; perubahan mode satu port membutuhkan admin, konfirmasi, Inform terbaru, antrean target kosong dan verifikasi nilai. Pembacaan ONT lain tidak lagi ditahan oleh Task yang tidak terkait atau sudah kedaluwarsa. Task aktif pada ONT yang sama tetap dilindungi. Firmware yang belum menyediakan parameter tampil sebagai belum terbaca; Layer 2 bukan berarti kabel terputus.
+
+Untuk instalasi RC11 yang sudah berjalan, unduh dan jalankan updater [upgrade-andharaacs-v57-rc12.sh](acs/tools/upgrade-andharaacs-v57-rc12.sh) sebagai root:
+
+```bash
+sudo bash upgrade-andharaacs-v57-rc12.sh
+```
+
+Updater mendeteksi service panel aktif, memvalidasi source, membuat backup dan melakukan rollback jika health check gagal. Tidak mengubah database, lisensi, MongoDB, GenieACS, router atau ONT. Hanya service panel yang direstart. Jika ada lebih dari satu panel, gunakan `--service nama.service`. Setelah selesai, Ctrl+F5 lalu buka detail ONT Huawei. Uji terlebih dahulu pada ONT lab; mengubah mode port dapat memutus koneksi perangkat pada port itu.
 
 ### Aktivasi dari setup
 

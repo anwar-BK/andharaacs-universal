@@ -1,3 +1,4 @@
+import {activeDeviceTasks,installLanLayer3,isLanLayer3Path} from './andhara-lan-layer3.mjs';
 import { installSystemControl } from './andhara-system-control.mjs';
 import {installDetailManagement} from './andhara-detail-management.mjs';
 import {createAutoCr} from './auto-cr.mjs';
@@ -181,9 +182,9 @@ export function makeManual({request=globalThis.fetch,now=Date.now,ownsAutoCrTask
    // AutoCR and autonomous provisioning retain their separate policy checks.
    const tasks=await read('/tasks?'+new URLSearchParams({query:JSON.stringify({device:id})}));
    if(!Array.isArray(tasks))throw Error('Invalid NBI');
-   const existing=tasks.filter(t=>t.device===id&&(!Number.isFinite(Date.parse(t.expiry))||Date.parse(t.expiry)>now()));
+   const existing=activeDeviceTasks(tasks,id,now());
    if(existing.some(ownsAutoCrTask))return result(409,'AutoCR sedang menyinkronkan kredensial ONT ini. Tunggu Inform berikutnya.');
-   if(existing.some(t=>t.name!=='getParameterValues'||!Array.isArray(t.parameterNames)||!t.parameterNames.length||t.parameterNames.length>48||t.parameterNames.some(p=>!isManualPath(p)&&!isAutoPath(p)&&!isDetailPath(p))))return result(409,'ONT ini memiliki Task konfigurasi aktif. Tunggu task selesai.');
+   if(existing.some(t=>t.name!=='getParameterValues'||!Array.isArray(t.parameterNames)||!t.parameterNames.length||t.parameterNames.length>48||t.parameterNames.some(p=>!isManualPath(p)&&!isAutoPath(p)&&!isDetailPath(p)&&!isLanLayer3Path(p))))return result(409,'ONT ini memiliki Task konfigurasi aktif. Tunggu task selesai.');
    const q=new URLSearchParams({query:JSON.stringify({_id:id}),projection:['_id','_lastInform','InternetGatewayDevice.WANDevice','InternetGatewayDevice.LANDevice','InternetGatewayDevice.X_ZTE-COM_PortBinding','InternetGatewayDevice.DeviceInfo','InternetGatewayDevice.ManagementServer.ConnectionRequestURL','Device.DeviceInfo','Device.WiFi','Device.ManagementServer.ConnectionRequestURL'].join(',')});
    const ds=await read('/devices?'+q);
    if(!Array.isArray(ds)||ds.length!==1||ds[0]._id!==id)return result(404,'ONT tidak ditemukan.');
@@ -312,6 +313,7 @@ export function installSafety(app,authenticateToken,{licenseActive=()=>false,adm
     try {return res.json({...await queueSnapshot(),automatic:auto.status(),autoCR:autoCr?.status()??null});}
     catch {return res.status(503).json({message:'Antrean tidak dapat dibaca. Coba lagi.'});}
   });
+  installLanLayer3(app,authenticateToken,{tryLock,unlock,adminCheck,configuredNbi,licenseActive});
   installDetailManagement(app,authenticateToken,{tryLock,unlock,adminCheck,configuredNbi,presetApproval});
   installSystemControl(app,authenticateToken,{tryLock,unlock,adminCheck,configuredNbi,presetApproval,root:()=>engine().root,managementCidrs:()=>engine().ranges,extraLocal:()=>engine().cwmp?[new URL(engine().cwmp).hostname]:[],enabled:()=>engine().manual&&licenseActive()});
   app.use(guard);

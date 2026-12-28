@@ -1,20 +1,28 @@
-# AndharaACS Universal V5.7 RC12 — Public Preview
+# AndharaACS Universal V5.7 RC12.1 — Public Preview
 
 AndharaACS adalah panel NOC untuk manajemen dan monitoring perangkat ONT melalui GenieACS/TR-069, dikembangkan oleh ANDHARA.
 
 **Status: Release Candidate untuk LAB/pengujian, bukan rilis produksi.** Jangan gunakan untuk mengganti ACS pelanggan yang sedang berjalan. Belum dilakukan instalasi fisik di seluruh target RAM atau pengujian seluruh model ONT. Publikasi ini menyediakan source panel dan installer untuk evaluasi; mekanisme lisensi komersial tetap aktif. Integrasi License Center produksi mendukung trial 30 hari dan QRIS Duitku; transaksi hanya tersedia setelah operator mengaktifkan merchant produksi. Source pusat lisensi/alat penerbit tidak dipublikasikan.
 
-### Upgrade RC11 yang sudah terpasang (tanpa instal ulang)
+### Upgrade RC11/RC12 yang sudah terpasang (sekali melalui terminal)
 
 RC12 menambahkan **Port LAN · Layer 3 Huawei** di Detail perangkat. Mode dan kemampuan tulis dibaca dari parameter asli ONT. Segarkan LAN hanya membaca tabel Ethernet; perubahan mode satu port membutuhkan admin, konfirmasi, Inform terbaru, antrean target kosong dan verifikasi nilai. Pembacaan ONT lain tidak lagi ditahan oleh Task yang tidak terkait atau sudah kedaluwarsa. Task aktif pada ONT yang sama tetap dilindungi. Firmware yang belum menyediakan parameter tampil sebagai belum terbaca; Layer 2 bukan berarti kabel terputus.
 
-Untuk instalasi RC11 yang sudah berjalan, unduh dan jalankan updater [upgrade-andharaacs-v57-rc12.sh](acs/tools/upgrade-andharaacs-v57-rc12.sh) sebagai root:
+Untuk instalasi RC11 yang sudah berjalan, unduh dan jalankan updater [upgrade-andharaacs-v57-rc12.1.sh](acs/tools/upgrade-andharaacs-v57-rc12.1.sh) sebagai root:
 
 ```bash
-sudo bash upgrade-andharaacs-v57-rc12.sh
+sudo bash upgrade-andharaacs-v57-rc12.1.sh
 ```
 
 Updater mendeteksi service panel aktif, memvalidasi source, membuat backup dan melakukan rollback jika health check gagal. Tidak mengubah database, lisensi, MongoDB, GenieACS, router atau ONT. Hanya service panel yang direstart. Jika ada lebih dari satu panel, gunakan `--service nama.service`. Setelah selesai, Ctrl+F5 lalu buka detail ONT Huawei. Uji terlebih dahulu pada ONT lab; mengubah mode port dapat memutus koneksi perangkat pada port itu.
+
+### Pembaruan langsung dari dashboard
+
+Setelah pemasangan RC12.1, login admin dan klik **Pembaruan** di kiri bawah. Klik **Cek pembaruan**, lalu **Perbarui sekarang** apabila tersedia. Panel menunggu proses tanda tangan Sigstore dari workflow GitHub resmi, memeriksa hash source awal dan dependensi, membuat backup source, melakukan restart panel saja, dan rollback jika pemeriksaan kesehatan gagal. Tidak membutuhkan GitHub token / akun pada server pelanggan atau server update tersendiri.
+
+Paket berbentuk delta source panel; mendukung ARM64 STB serta AMD64 VM, Full dan Panel Only dengan Node.js 22 dan npm resmi yang memuat modul Sigstore. Pembaruan dipasang berurutan. Perubahan dependency, engine, sistem, atau broker update tetap membutuhkan bootstrap manual. Tidak ada downgrade atau eksekusi shell dari paket. Jika listrik padam saat update, pemulihan source dari backup mungkin membutuhkan admin. Backup source disimpan di `.andhara-update` pada direktori panel. Internet HTTPS menuju GitHub dan layanan trust Sigstore diperlukan. Jangan gunakan untuk produksi sebelum uji VM/STB sungguhan.
+
+**Publikasi developer:** ubah `acs/update-version.json` ke versi berikutnya (mis. v5.7.0-rc.12.2) dalam commit main bersama perubahan source panel. Workflow `.github/workflows/andhara-release.yml` menjalankan tes, membuat delta dari tag sebelumnya, menandatangani dan memverifikasi hasil menggunakan OIDC GitHub/Sigstore, lalu membuat GitHub Release. Rilis pertama RC12.1 berfungsi sebagai tag baseline, bukan delta untuk instalasi RC11. Jangan mengubah tag yang telah dipublikasikan. GitHub Actions perlu aktif.
 
 ### Aktivasi dari setup
 

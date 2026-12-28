@@ -1,3 +1,4 @@
+import {installUpdateManager} from './update-manager.mjs';
 import { installNotificationRead } from './notification-read.mjs';
 import { mountPingUi } from './ping-ui-bridge.mjs';
 import { installOntPing } from './ont-ping.mjs';
@@ -177,10 +178,11 @@ function authenticateToken(req, res, next) {
   });
 }
 
+const verifiedAdmin=async id=>(await zakNameAll('SELECT role FROM users WHERE id=?',[id]))[0]?.role==='admin';
+installUpdateManager(app,authenticateToken,verifiedAdmin,__dirname);
 app.use(licenseGate(licenseStore));
 // ZAKANDHRA V5.3.1 - lock legacy task and CPE mutation routes before routers.
 const presetReview=createPresetReview(__dirname,engine());
-const verifiedAdmin=async id=>(await zakNameAll('SELECT role FROM users WHERE id=?',[id]))[0]?.role==='admin';
 installPresetReview(app,authenticateToken,verifiedAdmin,presetReview);
 const safety = installSafety(app, authenticateToken, {licenseActive:()=>licenseStore.status().active,
   adminCheck:verifiedAdmin,configuredNbi:async()=>(await zakNameAll('SELECT value FROM settings WHERE key=?',['genieAcsUrl']))[0]?.value,

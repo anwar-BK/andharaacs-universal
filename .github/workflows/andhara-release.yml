@@ -1,0 +1,47 @@
+name: AndharaACS signed release
+on:
+  push:
+    branches: [main]
+    paths: [acs/update-version.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: andharaacs-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'anwar-BK/andharaacs-universal'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Test panel
+        run: bash verify.sh
+      - name: Sign and verify release package
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tag=$(node -p "require('./acs/update-version.json').version")
+          [[ $tag =~ ^v5\.7\.0-rc\.[0-9]+\.[0-9]+$ ]]
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo 'Tag already exists; refusing overwrite'; exit 1; fi
+          previous=$(git tag --list 'v5.7.0-rc.*.*' --sort=-version:refname | head -1 || true)
+          if [[ -z $previous ]]; then
+            [[ $tag == v5.7.0-rc.12.1 ]]
+            previous=baseline
+          fi
+          npmcli=$(realpath "$(command -v npm)")
+          sigstore="$(dirname "$(dirname "$npmcli")")/node_modules/sigstore"
+          node acs/updater/build-release.mjs "$previous" "$sigstore"
+      - name: Publish verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          tag=$(node -p "require('./acs/update-version.json').version")
+          gh release create "$tag" release-output/* --target "$GITHUB_SHA" --title "AndharaACS $tag" --notes "Pembaruan panel terverifikasi. RC12.1 merupakan versi bootstrap; pembaruan berikutnya dapat dipasang melalui dashboard." --prerelease

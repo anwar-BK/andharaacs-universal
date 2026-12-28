@@ -1,1 +1,41 @@
-:root{font-family:Inter,system-ui,sans-serif;color:#123541;background:#edf7f6;line-height:1.55;color-scheme:light}*{box-sizing:border-box}body{margin:0}header{background:#084c57;color:white;display:flex;align-items:center;justify-content:space-between;padding:18px max(22px,calc((100% - 880px)/2));gap:16px}header a{color:#d5f6f4}main{max-width:920px;margin:0 auto;padding:28px 20px}h1{font-size:28px;margin:0 0 20px}section{background:white;border:1px solid #cbe1df;border-radius:16px;padding:24px;margin-bottom:16px;box-shadow:0 5px 20px #234e4b09}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}span,small{color:#5e7c81}h2{font-size:23px;margin:2px 0 12px}p{white-space:pre-wrap;overflow-wrap:anywhere}button{border:0;background:#08786e;color:white;padding:12px 18px;border-radius:10px;font:600 14px system-ui;cursor:pointer}button:disabled{opacity:.5;cursor:wait}a{color:#08786e}.callout{background:#e8f5f1;border-radius:10px;padding:14px;margin:18px 0;color:#315650}[hidden]{display:none!important}@media(max-width:520px){main{padding:20px 14px}section{padding:18px}h1{font-size:24px}.top button,#install{width:100%}}
+/* Scoped to the native update view, its sidebar item and the Huawei LAN card. */
+#root aside nav [data-andhara-update-menu] .menu-item{position:relative;gap:10px}
+#root aside nav .au-menu-badge{margin-left:auto;background:#fbbf24;color:#513405;border-radius:999px;padding:2px 6px;font-size:10px;font-weight:800;line-height:1.5;white-space:nowrap}
+#root aside nav .au-menu-compact{justify-content:center}
+#root aside nav .au-menu-compact .au-menu-badge{position:absolute;top:5px;right:5px;width:10px;height:10px;padding:0;font-size:0;border:1px solid #fff}
+#root[data-andhara-update-open] aside nav li:not([data-andhara-update-menu]) .menu-item-active{background:transparent;box-shadow:none;color:inherit}
+#root[data-andhara-update-open] aside nav li:not([data-andhara-update-menu]) .menu-item-icon-active{color:inherit}
+#root div[data-andhara-update-open] > :not(#andhara-update-view){display:none!important}
+#andhara-update-view{--au-card:#fff;--au-ink:#163540;--au-muted:#607a82;--au-border:#d2e3e1;--au-accent:#087d79;--au-soft:#e8f5f3;color:var(--au-ink);display:flex;flex-direction:column;gap:18px;font-size:14px}
+.dark #andhara-update-view{--au-card:#16272e;--au-ink:#e7f5f5;--au-muted:#9eb9bf;--au-border:#314c53;--au-accent:#22b8ad;--au-soft:#203a40}
+#andhara-update-view .au-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:5px 0 2px}
+#andhara-update-view h1{font-size:24px;font-weight:750;margin:0 0 4px}
+#andhara-update-view p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+#andhara-update-view .au-heading p,#andhara-update-view .au-muted{color:var(--au-muted);font-size:13px}
+#andhara-update-view .au-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#andhara-update-view .au-card{border:1px solid var(--au-border);border-radius:18px;background:var(--au-card);padding:22px;box-shadow:0 2px 8px #0a3e3d08;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+#andhara-update-view .au-card h2{font-size:23px;font-weight:750;margin:0;overflow-wrap:anywhere}
+#andhara-update-view .au-card .au-section-title{font-size:16px}
+#andhara-update-view h3{font-size:20px;font-weight:700;margin:0}
+#andhara-update-view .au-pill{padding:5px 10px;border-radius:999px;font-size:12px;background:#dcfce7;color:#166534;font-weight:650}
+#andhara-update-view .au-pill[data-kind=new],#andhara-update-view .au-pill[data-kind=warn]{background:#fef3c7;color:#92400e}
+#andhara-update-view .au-pill[data-kind=busy]{background:#dbeafe;color:#1e40af}
+#andhara-update-view .au-button{background:var(--au-accent);color:white;border-radius:999px;border:1px solid var(--au-accent);padding:10px 18px;font:inherit;font-weight:650;cursor:pointer}
+#andhara-update-view .au-button.au-outline{background:var(--au-card);color:var(--au-accent);border-color:var(--au-border)}
+#andhara-update-view .au-button:disabled{opacity:.5;cursor:not-allowed}
+#andhara-update-view .au-job,#andhara-update-view .au-callout{background:var(--au-soft);padding:13px 16px;border-radius:12px;width:100%}
+#andhara-update-view .au-notes{white-space:pre-wrap}
+#andhara-update-view a{color:var(--au-accent);font-weight:650;text-decoration:underline}
+#andhara-update-view [hidden],#root aside [data-andhara-update-menu] [hidden]{display:none!important}
+#root [data-andhara-lan] [data-lan-grid]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+#root [data-andhara-lan] [data-lan-grid] > *{margin:0}
+#root [data-andhara-lan] [data-lan-grid] > :not([data-lan-port]){grid-column:1/-1}
+#root [data-andhara-lan] [data-lan-port]{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px;border-radius:14px}
+#root [data-andhara-lan] [data-lan-port] > :first-child > :first-child{font-size:15px;font-weight:700}
+#root [data-andhara-lan] [data-lan-port] > :last-child{justify-content:space-between;gap:8px}
+#root [data-andhara-lan] [data-lan-mode]{border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}
+#root [data-andhara-lan] [data-lan-mode=router]{background:#dcfce7;color:#166534}
+#root [data-andhara-lan] [data-lan-mode=bridge]{background:#dbeafe;color:#1e40af}
+#root [data-andhara-lan] [data-lan-mode=unknown]{background:#e5e7eb;color:#4b5563}
+#root [data-andhara-lan] [data-lan-port] button{font-size:12px;white-space:nowrap}
+@media(max-width:640px){#andhara-update-view .au-grid{grid-template-columns:1fr}#andhara-update-view .au-card{padding:17px}#andhara-update-view h1{font-size:21px}#andhara-update-view .au-heading .au-button{width:100%}}

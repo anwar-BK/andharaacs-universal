@@ -1,0 +1,49 @@
+name: AndharaACS Detail R4 signed compatibility release
+on:
+  push:
+    branches: [main]
+    paths: [detail-r4/files/update-version.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: andharaacs-detail-r4-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'anwar-BK/andharaacs-universal'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Test panel and R4 compatibility
+        run: |
+          bash verify.sh
+          bash -n acs/tools/upgrade-andharaacs-detail-r4.1.sh
+      - name: Sign and verify R4 package
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tag=$(node -p "require('./detail-r4/files/update-version.json').version")
+          [[ $tag =~ ^detail-r4\.[0-9]+\.[0-9]+$ ]]
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo 'Tag already exists; refusing overwrite'; exit 1; fi
+          previous=$(git tag --list 'detail-r4.*.*' --sort=-version:refname | head -1 || true)
+          if [[ -z $previous ]]; then
+            [[ $tag == detail-r4.1.0 ]]
+            previous=baseline
+          fi
+          npmcli=$(realpath "$(command -v npm)")
+          sigstore="$(dirname "$(dirname "$npmcli")")/node_modules/sigstore"
+          node detail-r4/build-release.mjs "$previous" "$sigstore"
+      - name: Publish verified compatibility artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          tag=$(node -p "require('./detail-r4/files/update-version.json').version")
+          gh release create "$tag" release-r4/* --target "$GITHUB_SHA" --title "AndharaACS Detail R4 Compatibility $tag" --notes "Channel terpisah untuk instalasi Detail R4 yang sudah ada. Bukan installer baru atau pengganti lisensi Universal. Baseline R4.1 dipasang sekali melalui bootstrap." --prerelease

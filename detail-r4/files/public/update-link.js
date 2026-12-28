@@ -1,0 +1,6 @@
+'use strict';
+(()=>{const a=document.createElement('a');a.href='/update.html';a.textContent='Pembaruan';a.setAttribute('aria-label','Pembaruan AndharaACS');Object.assign(a.style,{position:'fixed',bottom:'8px',left:'8px',zIndex:'1000',padding:'6px 12px',borderRadius:'999px',background:'#0f766e',color:'#fff',font:'12px system-ui',textDecoration:'none',display:'none'});document.body.append(a);
+let lastToken='',last=0,busy=false;
+async function check(){const token=sessionStorage.getItem('auth_token');if(!token){a.style.display='none';lastToken='';return;}if(document.hidden||busy||token===lastToken&&Date.now()-last<3600000)return;
+busy=true;lastToken=token;last=Date.now();try{const r=await fetch('/api/andhara-update/status',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(12000)});if(!r.ok||sessionStorage.getItem('auth_token')!==token){a.style.display='none';return}const d=await r.json();a.textContent=d.available?'Pembaruan tersedia':'Pembaruan';a.style.display='block';for(const el of document.querySelectorAll('p,span'))if(/^Aurora Teal • Detail R4(?:\.\d+)*$/.test(el.textContent.trim()))el.textContent='Aurora Teal • Detail R4 '+d.current.replace('detail-r4.','');if(d.available)a.style.background='#b45309';else a.style.background='#0f766e'}catch{}finally{busy=false}}
+setInterval(check,15000);check();})();

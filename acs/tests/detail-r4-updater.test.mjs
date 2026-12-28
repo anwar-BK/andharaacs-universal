@@ -55,3 +55,14 @@ test('R4 LAN module retains the preset gate and only writes selected Huawei LAN 
   assert.deepEqual(writes[0].parameterValues,[['InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.1.X_HW_L3Enable',true,'xsd:boolean']]);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('R4 installer permits service-injected environment and preflights updater before stopping panel',()=>{
+ const script=fs.readFileSync(new URL('../tools/upgrade-andharaacs-detail-r4.1.sh',import.meta.url),'utf8');
+ assert.doesNotMatch(script,/\[\[[^\n]*\$app\/\.env/);
+ assert.match(script,/mode=preflight/);
+ const check=script.indexOf('"$port" --preflight');
+ const stop=script.indexOf('stopped=1\nsystemctl stop');
+ assert.ok(check>=0&&stop>check);
+ assert.match(script,/Panel lokal tidak dapat diverifikasi/);
+ assert.match(script,/Updater hanya mendukung panel systemd non-root/);
+});

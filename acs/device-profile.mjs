@@ -107,6 +107,10 @@ export function getCapabilities(d){
  const styles=[...new Set(wans.map(w=>w.profile).filter(Boolean))];
  return {root:d[IGD]?'TR-098':d[DEV]?'TR-181':'unknown',profiles:styles,wans,wifi,ports:bindingKeys.filter(k=>portExists(d,k)||wans.some(w=>w.binding?.writableKeys?.includes(k))),wanCreate:d[IGD]?styles.length===1:false,wifiAdd:!!d[IGD]?.LANDevice?.['1']?.WLANConfiguration?._writable,notes:!d[IGD]&&d[DEV]?['TR-181 cached WiFi edit supported when exact SSID/AccessPoint fields are discovered; WAN creation not yet verified.']:[]};
 }
+// The HG6145D2 exposes FiberHome extensions and may leave PossibleConnectionTypes empty.
+export function isFiberHomeHG6145D2(d,path){
+ return String(d?._deviceId?._ProductClass||'').trim().toUpperCase()==='HG6145D2'&&getWanProfile(d,path)?.id==='fiberhome';
+}
 export function chooseConnectionMode(d,path,kind){
  const m=connectionPattern.exec(path);if(!m)return null;
  const ppp=m[2]==='WANPPPConnection';
@@ -125,5 +129,10 @@ export function chooseConnectionMode(d,path,kind){
  // IP type is standard TR-098. PPP variants are only safe with observed/cached mode evidence or the known Huawei profile.
  if(!ppp)return candidates[0];
  if(getWanProfile(d,path)?.id==='huawei')return kind==='bridge'?'IP_Bridged':'IP_Routed';
+ // Actual HG6145D2 PPP ConnectionType = PPPoE_Routed, with no advertised enum.
+ // Apply only on this model and exact writable string field, not on other vendors
+ // or on an explicitly incompatible supported-mode list.
+ const mode=readLeaf(d,path+'.ConnectionType');
+ if(kind==='ppp'&&isFiberHomeHG6145D2(d,path)&&mode?._writable===true&&mode._object!==true&&mode._type==='xsd:string'&&(current==null||current===''||current==='Unconfigured'))return 'PPPoE_Routed';
  return null;
 }

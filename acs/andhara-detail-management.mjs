@@ -3,7 +3,7 @@ import { readFileSync, lstatSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { engine,normalizeNbi } from './universal-engine.mjs';
 import { reviewedAuth } from './zak-v542-monitor.mjs';
-import { allWan,getWanProfile,readBinding,portExists,csvBindingValue,flagMap,getWifiRows,chooseConnectionMode,globalBindingRoot,trimDot,getCapabilities } from './device-profile.mjs';
+import { allWan,getWanProfile,readBinding,portExists,csvBindingValue,flagMap,getWifiRows,chooseConnectionMode,isFiberHomeHG6145D2,globalBindingRoot,trimDot,getCapabilities } from './device-profile.mjs';
 
 const R='InternetGatewayDevice', WLAN=R+'.LANDevice.1.WLANConfiguration';
 const hostname=u=>u.hostname.replace(/^\[|\]$/g,'');
@@ -102,6 +102,17 @@ function serviceSafe(d,path){
  const parts=typeof svc==='string'?svc.toUpperCase().split(/[,_+;\s]+/).filter(Boolean):[];
  if(!parts.length||parts.some(x=>!['INTERNET','OTHER'].includes(x)))fail(409,'WAN mengandung layanan manajemen/IPTV/VoIP atau service belum diketahui.');
  return profile;
+}
+// A narrowly scoped, demonstrably unused PPP slot may be completed instead of
+// allocating another instance after a failed Add WAN. Unknown is not empty.
+function emptyFiberPpp(d,path){
+ const profile=getWanProfile(d,path),m=connPattern.exec(path);
+ if(!m||m[2]||!path.includes('.WANPPPConnection.')||!isFiberHomeHG6145D2(d,path)||profile?.binding?.style!=='csv'||!profile.vlanPath)return false;
+ if(allWan(d).filter(w=>w.parent===profile.parent).length!==1||!falsehood(v(d,path+'.Enable')))return false;
+ if(v(d,profile.servicePath)!==''||v(d,path+'.Username')!==''||v(d,profile.binding.path)!==''||numeric(v(d,profile.vlanPath))!==0)return false;
+ if(v(d,path+'.Name')!==''||!['',undefined,'0.0.0.0'].includes(v(d,path+'.ExternalIPAddress')))return false;
+ const mode=v(d,path+'.ConnectionType');
+ return mode===undefined||mode===''||mode==='Unconfigured'||mode==='PPPoE_Routed';
 }
 function guardBindings(d,path,values){
  for(const [key,on] of Object.entries(values)){
@@ -215,7 +226,20 @@ export function createManager({request=globalThis.fetch,getPilot,now=Date.now,cf
   const name=b.name||'';if(name&&(!str(name,64)||/TR.?069|MGMT|MANAGEMENT|ACS/i.test(name)))fail(400,'Nama WAN tidak valid atau dicadangkan untuk manajemen.');
   if(pp&&(!str(b.username,128)||!str(b.password,128)))fail(400,'Username/password PPPoE wajib valid.');
   const bindings=b.bindings;if(!bindings||typeof bindings!=='object'||Array.isArray(bindings)||!Object.values(bindings).some(x=>x===true))fail(400,'Pilih port binding.');
-  guardBindings(d,null,bindings);
+  // Look for an already allocated, disabled FiberHome PPP slot. Refresh only
+  // that exact object and recheck every empty-field condition before reuse.
+  let resume=null;
+  if(pp){
+   const unfinished=allWan(d).filter(w=>w.kind==='WANPPPConnection'&&isFiberHomeHG6145D2(d,w.path)&&String(v(d,getWanProfile(d,w.path).servicePath)??'').trim()==='');
+   if(unfinished.length>1)fail(409,'Ada lebih dari satu WAN PPPoE belum dikonfigurasi. Periksa detail WAN; tidak membuat WAN tambahan.');
+   if(unfinished.length===1){
+    const path=unfinished[0].path;
+    await task(id,{name:'refreshObject',objectName:path},pilot);d=await device(id);
+    if(!emptyFiberPpp(d,path))fail(409,'WAN PPPoE kosong belum dapat dipastikan aman untuk dilanjutkan. Periksa detail WAN yang tersisa; tidak membuat WAN tambahan.');
+    resume=path;
+   }
+  }
+  guardBindings(d,resume,bindings);
   if(allWan(d).some(w=>numeric(v(d,getWanProfile(d,w.path)?.vlanPath||''))===vlan||(pp&&w.node.Username?._value===b.username)||(name&&w.node.Name?._value===name)))fail(409,'WAN dengan VLAN, username, atau nama tersebut sudah ada; tidak membuat duplikat.');
   const type=ppSlot?'WANPPPConnection':'WANIPConnection',candidates=[];
   for(const [wi,w] of rows(d[R]?.WANDevice))for(const [ci,c] of rows(w.WANConnectionDevice)){
@@ -223,7 +247,7 @@ export function createManager({request=globalThis.fetch,getPilot,now=Date.now,cf
    if(rows(c.WANIPConnection).length||rows(c.WANPPPConnection).length)continue;
    if(c[type]?._object===true&&c[type]?._writable===true)candidates.push(R+'.WANDevice.'+wi+'.WANConnectionDevice.'+ci+'.'+type);
   }
-  if(!candidates.length){
+  if(!resume&&!candidates.length){
    const writableParents=rows(d[R]?.WANDevice).filter(([,w])=>w.WANConnectionDevice?._object===true&&w.WANConnectionDevice?._writable===true);
    if(writableParents.length!==1)fail(409,'Tidak ada parent WAN kosong atau WANDevice yang dapat dipilih secara pasti.');
    const parent=R+'.WANDevice.'+writableParents[0][0]+'.WANConnectionDevice';
@@ -236,17 +260,35 @@ export function createManager({request=globalThis.fetch,getPilot,now=Date.now,cf
     candidates.push(freshContainer.path+'.'+type);
    }catch(e){fail(e.status||409,'Container baru '+freshContainer.path+' mungkin sudah dibuat. Periksa detail WAN; tidak mencoba container lain.','DETAIL_PARTIAL');}
   }
-  if(candidates.length!==1)fail(409,'Lebih dari satu container kosong; pemilihan WAN belum dapat dipastikan.');
-  const fresh=await add(id,pilot,d,candidates[0]);const path=fresh.path;d=fresh.d;
+  if(!resume&&candidates.length!==1)fail(409,'Lebih dari satu container kosong; pemilihan WAN belum dapat dipastikan.');
+  const fresh=resume?{path:resume,d}:await add(id,pilot,d,candidates[0]);const path=fresh.path;d=fresh.d;
   // Discover fields after creating the exact instance; never write to inferred slot.
   try{
    await task(id,{name:'refreshObject',objectName:path},pilot);d=await device(id);
+   if(resume&&!emptyFiberPpp(d,path))fail(409,'WAN kosong berubah saat diperiksa; tidak ada konfigurasi ditulis.');
    if(!falsehood(v(d,path+'.Enable')))await write(id,pilot,[makeValue(d,path+'.Enable',false)]);
    d=await device(id);
    let profile=getWanProfile(d,path);
    if(!profile||profile.id!==known[0]||!profile.vlanPath)fail(409,'Object baru tidak memiliki service dan VLAN dengan profil yang telah dikenali.');
+   const fiberPpp=pp&&isFiberHomeHG6145D2(d,path);
+   if(fiberPpp&&leaf(d,path+'.ConnectionType')?._type!=='xsd:string'){
+    // Some firmware exposes parameter names before their typed values are cached.
+    await task(id,{name:'getParameterValues',parameterNames:[path+'.ConnectionType']},pilot);d=await device(id);
+   }
    let modeChoice=chooseConnectionMode(d,path,kind);
    if(!modeChoice)fail(409,'Mode koneksi WAN tidak ditemukan sebagai nilai yang didukung firmware.');
+   if(fiberPpp){
+    if(!falsehood(v(d,path+'.Enable')))fail(409,'WAN baru tidak nonaktif; konfigurasi dihentikan.');
+    // Set the proven mode in isolation while disabled. Avoid redundant writes
+    // when firmware has already initialized the correct connection type.
+    if(v(d,path+'.ConnectionType')!==modeChoice){
+     await write(id,pilot,[makeValue(d,path+'.ConnectionType',modeChoice)]);
+     await task(id,{name:'refreshObject',objectName:path},pilot);d=await device(id);
+     if(!falsehood(v(d,path+'.Enable'))||v(d,path+'.ConnectionType')!==modeChoice)fail(409,'Mode PPPoE belum terverifikasi setelah refresh.');
+     profile=getWanProfile(d,path);
+     if(!profile||profile.id!==known[0]||!profile.vlanPath)fail(409,'Profil WAN berubah setelah pemilihan mode.');
+    }
+   }
    if(ipRouted){
     // Set the routed mode while disabled, then discover the fields that firmware exposes.
     const mode=[['ConnectionType',modeChoice],['AddressingType',kind==='static'?'Static':'DHCP']];
@@ -260,7 +302,7 @@ export function createManager({request=globalThis.fetch,getPilot,now=Date.now,cf
     profile=getWanProfile(d,path);
     if(!profile||profile.id!==known[0]||!profile.vlanPath)fail(409,'Profil WAN berubah setelah pemilihan mode.');
    }
-   const absolute=[[profile.vlanPath,vlan],[profile.servicePath,bridge?(b.service||'INTERNET'):'INTERNET'],...(!ipRouted?[[path+'.ConnectionType',modeChoice]]:[]),...(leaf(d,path+'.NATEnabled')?[[path+'.NATEnabled',nat]]:[]),...(pp?[[path+'.Username',b.username],[path+'.Password',b.password]]:[]),...(staticConfig?Object.entries(staticConfig).map(([k,x])=>[path+'.'+k,x]):[]),...(name?[[path+'.Name',name]]:[])];
+   const absolute=[[profile.vlanPath,vlan],[profile.servicePath,bridge?(b.service||'INTERNET'):'INTERNET'],...(!ipRouted&&!fiberPpp?[[path+'.ConnectionType',modeChoice]]:[]),...(leaf(d,path+'.NATEnabled')?[[path+'.NATEnabled',nat]]:[]),...(pp?[[path+'.Username',b.username],[path+'.Password',b.password]]:[]),...(staticConfig?Object.entries(staticConfig).map(([k,x])=>[path+'.'+k,x]):[]),...(name?[[path+'.Name',name]]:[])];
    if(ipRouted&&!leaf(d,path+'.NATEnabled')&&nat)fail(409,'NAT belum tersedia pada WAN baru.');
    const optionalFlags=profile.vlanEnablePaths.filter(k=>leaf(d,k)?._writable===true&&k.startsWith(profile.parent+'.'));
    const vals=absolute.map(([p,x])=>makeValue(d,p,leaf(d,p)?._type==='xsd:string'&&typeof x==='number'?String(x):x));
@@ -295,12 +337,16 @@ export function createManager({request=globalThis.fetch,getPilot,now=Date.now,cf
    const result=await write(id,pilot,vals,{allowBlindSecret:true});
    serviceSafe(result.d,path);
    const enabled=await write(id,pilot,[makeValue(result.d,path+'.Enable',true)]);
+   if(fiberPpp){
+    if(v(enabled.d,path+'.ConnectionType')!==modeChoice||vals.some(([p,x,t])=>!p.endsWith('.Password')&&!equivalent(v(enabled.d,p),x,t)))fail(409,'WAN sudah aktif tetapi konfigurasi PPPoE belum terverifikasi setelah aktivasi. Periksa detail sebelum mengulang.');
+    serviceSafe(enabled.d,path);
+   }
    if(ipRouted){
     const requested=[...vals,...[['ConnectionType','IP_Routed'],['AddressingType',kind==='static'?'Static':'DHCP']].map(([k,x])=>[path+'.'+k,x,'xsd:string'])];
     if(requested.some(([p,x,t])=>!equivalent(v(enabled.d,p),x,t)))fail(409,'WAN sudah aktif tetapi konfigurasi IP belum terverifikasi setelah aktivasi. Periksa detail sebelum mengulang.');
     serviceSafe(enabled.d,path);
    }
-   return {success:true,verified:true,connectionPath:path,secretUnverified:result.secretUnverified,message:'WAN dibuat dan konfigurasi terbaca sudah diverifikasi'+(result.secretUnverified?'; password write-only belum dapat dibaca balik.':'. Status koneksi Internet belum diuji.')};
+   return {success:true,verified:true,connectionPath:path,secretUnverified:result.secretUnverified,message:(resume?'WAN PPPoE kosong dilanjutkan':'WAN dibuat')+' dan konfigurasi terbaca sudah diverifikasi'+(result.secretUnverified?'; password write-only belum dapat dibaca balik.':'. Status koneksi Internet belum diuji.')};
   }catch(e){fail(e.status||409,'WAN baru '+path+' mungkin sudah terbentuk. '+(e.status?e.message:'Status konfigurasi belum pasti.')+' Jangan ulangi Add WAN; periksa detail WAN.','DETAIL_PARTIAL');}
  }
  return async (op,body,id,actor)=>{
